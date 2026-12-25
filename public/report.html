@@ -1,0 +1,457 @@
+<!doctype html>
+<html lang="ja">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  />
+  <title>Stride　実写検証レポート</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #f3f6f4;
+      color: #183a32;
+      font:
+        15px/1.6 Arial,
+        'Noto Sans CJK JP',
+        sans-serif;
+      font-variant-numeric: tabular-nums;
+    }
+    main {
+      width: min(1150px, 94%);
+      margin: 26px auto;
+    }
+    h1 {
+      font-size: 26px;
+      margin: 0 0 8px;
+    }
+    h1 b {
+      color: #0e705b;
+      font-size: 29px;
+      margin-right: 16px;
+      letter-spacing: -1px;
+    }
+    h2 {
+      font-size: 18px;
+      margin: 0;
+    }
+    p {
+      margin: 8px 0;
+      color: #4b665f;
+    }
+    nav,
+    .row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    nav {
+      margin: 22px 0 14px;
+    }
+    button,
+    select {
+      background: #fff;
+      color: inherit;
+      border: 1px solid #cbdcd6;
+      border-radius: 9px;
+      padding: 8px 14px;
+      font: inherit;
+      cursor: pointer;
+    }
+    button.on {
+      background: #096551;
+      color: white;
+      border-color: #096551;
+    }
+    a {
+      color: #006d59;
+    }
+    nav a,
+    .row select {
+      margin-left: auto;
+    }
+    article,
+    details {
+      padding: 23px 26px;
+      border: 1px solid #dde5e1;
+      border-radius: 16px;
+      background: #fff;
+      margin: 15px 0;
+    }
+    section {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 16px;
+    }
+    section article {
+      margin: 0;
+    }
+    div.box {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      margin: 22px 0 16px;
+      gap: 9px;
+    }
+    div.box > div {
+      border-left: 3px solid #9acbb5;
+      padding-left: 12px;
+      font-size: 13px;
+    }
+    strong {
+      display: block;
+      font-size: 26px;
+      letter-spacing: -0.7px;
+    }
+    small {
+      font-size: 13px;
+      color: #647d75;
+    }
+    .graph {
+      background: #103e37;
+      padding: 16px;
+      border-radius: 11px;
+      color: #ddf1eb;
+    }
+    .graph .row {
+      justify-content: space-between;
+    }
+    #cursor {
+      color: #bff49c;
+      font-size: 18px;
+      font-weight: bold;
+    }
+    canvas {
+      width: 100%;
+      height: 148px;
+      display: block;
+      cursor: crosshair;
+    }
+    input {
+      width: 100%;
+      accent-color: #bcf19b;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: right;
+      white-space: nowrap;
+    }
+    td,
+    th {
+      border-bottom: 1px solid #e0e7e4;
+      padding: 10px 11px;
+    }
+    th {
+      font-weight: 500;
+      color: #526961;
+    }
+    th:first-child,
+    td:first-child {
+      text-align: left;
+    }
+    .scroll {
+      overflow: auto;
+    }
+    details {
+      font-size: 14px;
+    }
+    summary {
+      font-size: 16px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    .bad {
+      color: #94490a;
+      font-weight: 600;
+    }
+    #note {
+      font-size: 14px;
+    }
+    #read {
+      font-size: 14px;
+      min-height: 25px;
+    }
+    .graph small {
+      color: #bed6d0;
+    }
+    @media (max-width: 980px) {
+      section {
+        grid-template-columns: 1fr;
+      }
+      div.box {
+        grid-template-columns: 1fr 1fr;
+      }
+      article {
+        padding: 16px;
+      }
+      nav a {
+        margin-left: 0;
+      }
+      h1 {
+        font-size: 21px;
+      }
+      .row select {
+        margin-left: 0;
+      }
+      td,
+      th {
+        padding: 8px;
+      }
+      body {
+        font-size: 14px;
+      }
+    }
+  </style>
+  <main>
+    <h1><b>Stride</b>実写での歩行検知</h1>
+    <p>
+      同じ人の3種類の運動を等速再生し、WebSocket
+      で速度を受信した時刻を記録しました。各運動の測定結果を切り替えて確認できます。
+    </p>
+    <nav>
+      <button data-name="in-place">その場で足踏み</button
+      ><button data-name="forward">前後への移動</button
+      ><button data-name="frog">膝を外に開く足踏み</button
+      ><a id="source" target="_blank" rel="noopener">元の実写動画を開く ↗</a>
+    </nav>
+    <section>
+      <article>
+        <div class="row">
+          <h2>開始・停止と速度</h2>
+          <select id="pick" aria-label="測定回"></select>
+        </div>
+        <div class="box" id="cards"></div>
+        <div class="graph">
+          <div class="row"><b>受信速度　m/s</b><span id="cursor"></span></div>
+          <canvas></canvas
+          ><input
+            aria-label="受信時の映像時刻"
+            type="range"
+            step=".01"
+            min="0"
+            value="0"
+            id="scrub"
+          />
+          <div id="read"></div>
+          <small>白の破線は目視で確認した開始・停止</small>
+        </div>
+        <p id="note"></p>
+      </article>
+    </section>
+    <article>
+      <h2>試行ごとの計測値</h2>
+      <div class="scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>試行</th>
+              <th>開始遅延</th>
+              <th>停止遅延</th>
+              <th>検出歩数</th>
+              <th>開始前の反応</th>
+              <th>途中の中断</th>
+              <th>平均速度</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <p>
+        歩数は再生全体の値です。平均速度は2歩目から最後の足上げの最高点まで、受信値の継続時間で重み付けしています。
+      </p>
+    </article>
+    <details open>
+      <summary>測定の読み方と限界</summary>
+      <p>
+        最初に足が明らかに浮いたフレームから歩行信号受信まで、最後の着地から速度ゼロ受信までを測りました。映像の時刻を基準とするため、物理カメラの撮影・転送遅延は含みません。映像は約30
+        fps で境界に1〜2フレーム程度の読み取り誤差があります。
+      </p>
+      <p>
+        映像上の靴ひもの移動と目視を併用して足上げを確認しました。前後への移動には、最後に両足をそろえる小さな1歩も含みます。比較用の速度も、測定値と同様に一歩を0.70
+        mとして換算したものです。移動距離を実測した値ではありません。
+      </p>
+      <p>
+        調整版は開始に必要な足の高低差を大きくし、歩調に応じて停止を待つ時間を変えています。小さな足上げを見逃すことがあります。映像はすべて同一人物・同一室内で、設定調整にも使用しました。
+      </p>
+      <p>
+        映像出典　<a
+          href="https://bellinghamathleticclub.com/category/fitness/workout-library"
+          target="_blank"
+          rel="noopener"
+          >Bellingham Athletic Club / Warm Up</a
+        >　2020年5月
+      </p>
+    </details>
+  </main>
+  <script type="module">
+    import data from './report-data.js'
+    const $ = (s) => document.querySelector(s),
+      canvas = $('canvas'),
+      ctx = canvas.getContext('2d'),
+      range = $('#scrub')
+    const titles = {
+      run1: '調整版 1回目',
+      run2: '調整版 2回目',
+      run3: '調整版 3回目',
+      trial1: '前回版',
+    }
+    let clip, run, first, last, duration
+    function selectClip(n) {
+      document
+        .querySelectorAll('button')
+        .forEach((b) => b.classList.toggle('on', b.dataset.name === n))
+      clip = data[n]
+      first = clip.first / clip.fps
+      last = clip.last / clip.fps
+      $('#source').href =
+        'https://bellinghamathleticclub.com/wp-content/uploads/2020/05/Warmup-Marching-' +
+        n +
+        '.mp4'
+      $('#pick').replaceChildren(
+        ...Object.keys(clip.runs).map((k) => new Option(titles[k], k)),
+      )
+      $('tbody').innerHTML = Object.entries(clip.runs)
+        .map(
+          ([k, { score: s }]) =>
+            '<tr><td>' +
+            titles[k] +
+            '</td><td>' +
+            s.start_ms +
+            ' ms</td><td>' +
+            s.stop_ms +
+            ' ms</td><td class="' +
+            (s.total !== s.reference ? 'bad' : '') +
+            '">' +
+            s.total +
+            ' / ' +
+            s.reference +
+            '</td><td>' +
+            s.pre_starts +
+            ' 回</td><td>' +
+            s.interruptions +
+            ' 回</td><td>' +
+            s.output_mps.toFixed(3) +
+            ' m/s</td></tr>',
+        )
+        .join('')
+      selectRun()
+    }
+    function selectRun() {
+      run = clip.runs[$('#pick').value]
+      const s = run.score
+      duration = run.series.at(-1)[0]
+      range.max = duration
+      range.value = first + 2
+      $('#cards').innerHTML = [
+        ['開始遅延', s.start_ms, 'ms'],
+        ['停止遅延', s.stop_ms, 'ms'],
+        ['歩数 / 目視', s.total + ' / ' + s.reference, '歩'],
+        ['平均換算速度', s.output_mps.toFixed(3), 'm/s'],
+      ]
+        .map(
+          ([name, v, u]) =>
+            '<div>' +
+            name +
+            '<strong>' +
+            v +
+            ' <small>' +
+            u +
+            '</small></strong></div>',
+        )
+        .join('')
+      $('#note').textContent =
+        '映像の開始は ' +
+        first.toFixed(2) +
+        ' 秒、停止は ' +
+        last.toFixed(2) +
+        ' 秒です。靴の動きから求めた比較用の速度は ' +
+        s.reference_mps.toFixed(3) +
+        ' m/s です。'
+      draw()
+    }
+    function draw() {
+      const t = +range.value,
+        r = run.series.filter((x) => x[0] <= t).at(-1) || [0, 0, 0, 0, 'idle']
+      $('#cursor').textContent = t.toFixed(2) + ' 秒'
+      $('#read').textContent =
+        {
+          idle: '静止',
+          walking: '歩行中',
+          lost: '未検出',
+          paused: '停止中',
+          offline: '切断',
+        }[r[4]] +
+        '　' +
+        r[1].toFixed(2) +
+        ' m/s　' +
+        r[3].toFixed(0) +
+        ' 歩/分　' +
+        r[2] +
+        ' 歩' +
+        (r[5] ? '（直前値を保持）' : '')
+      let w = canvas.clientWidth,
+        h = canvas.clientHeight
+      canvas.width = w * 2
+      canvas.height = h * 2
+      ctx.scale(2, 2)
+      const X = (s) => 29 + ((w - 36) * s) / duration,
+        Y = (s) =>
+          h - 23 - ((h - 37) * s) / Math.max(2, ...run.series.map((r) => r[1]))
+      ctx.fillStyle = '#c1d9d4'
+      ctx.font = '12px sans-serif'
+      for (let y of [0, 1, 2]) {
+        ctx.strokeStyle = '#ffffff36'
+        ctx.beginPath()
+        ctx.moveTo(29, Y(y))
+        ctx.lineTo(w - 7, Y(y))
+        ctx.stroke()
+        ctx.fillText(y, 5, Y(y) + 4)
+      }
+      for (let i = 0; i < duration - 0.8; i += 5)
+        ctx.fillText(i + 's', X(i) - 6, h - 4)
+      ctx.setLineDash([4, 4])
+      ctx.strokeStyle = '#f3faf7'
+      for (let s of [first, last]) {
+        ctx.beginPath()
+        ctx.moveTo(X(s), 5)
+        ctx.lineTo(X(s), h - 23)
+        ctx.stroke()
+      }
+      ctx.setLineDash([])
+      ctx.strokeStyle = '#bef69a'
+      ctx.lineWidth = 2
+      ctx.beginPath()
+      let v = 0
+      ctx.moveTo(29, Y(v))
+      for (let p of run.series) {
+        ctx.lineTo(X(p[0]), Y(v))
+        v = p[1]
+        ctx.lineTo(X(p[0]), Y(v))
+      }
+      ctx.stroke()
+      ctx.lineWidth = 1
+      ctx.beginPath()
+      ctx.moveTo(X(t), 5)
+      ctx.lineTo(X(t), h - 23)
+      ctx.stroke()
+      ctx.fillStyle = 'white'
+      ctx.beginPath()
+      ctx.arc(X(t), Y(r[1]), 4, 0, Math.PI * 2)
+      ctx.fill()
+    }
+    canvas.onclick = (e) => {
+      range.value = (duration * (e.offsetX - 29)) / (canvas.clientWidth - 36)
+      draw()
+    }
+    range.oninput = draw
+    $('#pick').onchange = selectRun
+    window.onresize = draw
+    document
+      .querySelectorAll('button')
+      .forEach((b) => (b.onclick = () => selectClip(b.dataset.name)))
+    selectClip('in-place')
+  </script>
+</html>
