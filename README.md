@@ -6,6 +6,20 @@ PCとウェブカメラで使うローカルアプリです。ブラウザが映
 
 ![Stride のデモ画面（CG）](docs/demo.png)
 
+## Unity で VR 空間を歩く
+
+同じ PC で動く Unity の XR Origin を、足踏みの速度に合わせて移動できます。[Stride VR Locomotion の導入手順](unity/README.md)と[実写を使った受信テスト](docs/unity-validation.md)を用意しました。
+
+Unity の Package Manager で Git URL を指定してインストールします。
+
+```text
+https://github.com/dse-leading-edge-technology-study/stride.git?path=/unity
+```
+
+- **PC VR**　XR Origin を選択し **Tools → Stride → Set Up Selected XR Origin** を実行します。Web UI の「カメラ」を使い、ブラウザを表示したまま Game ビューにフォーカスを戻します。
+- **HMD なしで確認**　**Tools → Stride → Create Desktop Test Scene** を実行します。Web UI でデモ動画を開始してから Play すると、40 m のテストコースで移動を確認できます。
+- **実写記録を再生**　サーバーだけを起動し、モニターのタブを閉じます。テストシーンを Play にして、別の端末で `npm run replay:unity -- in-place` を実行し、Game ビューに戻ります。カメラや元動画は不要です。
+
 ## 起動する
 
 Node.js 22 または 24 と npm を用意し、リポジトリ直下で実行します。

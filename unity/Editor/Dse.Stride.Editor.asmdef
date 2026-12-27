@@ -1,0 +1,6 @@
+{
+  "name": "Dse.Stride.Editor",
+  "rootNamespace": "Dse.Stride.Editor",
+  "references": ["Dse.Stride"],
+  "includePlatforms": ["Editor"]
+}

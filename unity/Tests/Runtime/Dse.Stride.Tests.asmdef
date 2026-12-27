@@ -1,0 +1,7 @@
+{
+  "name": "Dse.Stride.Tests",
+  "rootNamespace": "Dse.Stride.Tests",
+  "references": ["Dse.Stride"],
+  "optionalUnityReferences": ["TestAssemblies"],
+  "autoReferenced": false
+}

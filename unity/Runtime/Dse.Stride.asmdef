@@ -1,0 +1,6 @@
+{
+  "name": "Dse.Stride",
+  "rootNamespace": "Dse.Stride",
+  "overrideReferences": true,
+  "precompiledReferences": ["Newtonsoft.Json.dll"]
+}

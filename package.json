@@ -8,6 +8,9 @@
   },
   "scripts": {
     "test": "node --test",
+    "test:unity": "dotnet test tools/unity-check",
+    "replay:unity": "node tools/replay-unity.js",
+    "pack:unity": "npm pack ./unity --ignore-scripts",
     "start": "node server.js",
     "prestart": "node tools/prepare-model.js"
   },

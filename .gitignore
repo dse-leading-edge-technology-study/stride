@@ -26,3 +26,8 @@ results/real/*
 !public/burst.mp4
 !public/control.mp4
 !public/pair.mp4
+
+tools/unity-check/bin/
+tools/unity-check/obj/
+tools/unity-check/TestResults/
+com.dse.stride-*.tgz
