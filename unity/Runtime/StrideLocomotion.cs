@@ -45,12 +45,8 @@ namespace Dse.Stride
         {
             Receiver = GetComponent<StrideReceiver>();
             body = GetComponent<CharacterController>();
-            if (!Head)
-            {
-                var camera = Camera.main;
-                if (!camera || !camera.transform.IsChildOf(transform)) camera = GetComponentInChildren<Camera>();
-                if (camera) Head = camera.transform;
-            }
+            if (!Head && StrideRig.TryResolve(gameObject, out var root, out var head) && root == gameObject)
+                Head = head;
             Block("Waiting for new input");
         }
 
@@ -78,8 +74,12 @@ namespace Dse.Stride
         {
             if (!RequireTrackedHeadset) return true;
             var device = InputDevices.GetDeviceAtXRNode(XRNode.Head);
-            if (!device.isValid || !device.TryGetFeatureValue(CommonUsages.isTracked, out bool tracked) || !tracked)
+            if (!device.isValid) return false;
+            bool reportsTracked = device.TryGetFeatureValue(CommonUsages.isTracked, out bool tracked);
+            InputTrackingState state = InputTrackingState.None;
+            if (!reportsTracked && !device.TryGetFeatureValue(CommonUsages.trackingState, out state))
                 return false;
+            if (!StrideRig.HasTracking(reportsTracked, tracked, state)) return false;
             return !CheckUserPresence || !device.TryGetFeatureValue(CommonUsages.userPresence, out bool present) || present;
         }
 

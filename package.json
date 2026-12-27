@@ -9,6 +9,7 @@
   "scripts": {
     "test": "node --test",
     "test:unity": "dotnet test tools/unity-check",
+    "test:unity:playmode": "node tools/unity-check/playmode.js",
     "replay:unity": "node tools/replay-unity.js",
     "pack:unity": "npm pack ./unity --ignore-scripts",
     "start": "node server.js",

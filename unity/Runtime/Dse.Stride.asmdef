@@ -1,6 +1,7 @@
 {
   "name": "Dse.Stride",
   "rootNamespace": "Dse.Stride",
+  "references": ["Unity.XR.CoreUtils"],
   "overrideReferences": true,
   "precompiledReferences": ["Newtonsoft.Json.dll"]
 }

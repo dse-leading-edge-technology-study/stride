@@ -1,8 +1,8 @@
-# Stride VR Locomotion
+# Stride VR Locomotion 1.1.0
 
 ウェブカメラの前で足踏みすると、Unity の XR Origin が歩行速度に合わせて進みます。標準では頭を向けた方向に進み、視線の上下は移動方向に含めません。移動は `CharacterController.Move` を通して行います。カメラのローカル座標と回転は HMD のトラッキングに任せます。
 
-- **対象**　Unity 2022.3 LTS 以降の PC VR。Unity と [Stride 1.1](https://github.com/dse-leading-edge-technology-study/stride) を同じ PC で実行します。XR プロジェクトでは OpenXR などによる HMD の位置・姿勢追跡が動作していることが前提です。
+- **対象**　Unity 6.7 LTS を含む Unity 2022.3 LTS 以降の PC VR。Unity と [Stride 1.1](https://github.com/dse-leading-edge-technology-study/stride) を同じ PC で実行します。XR プロジェクトでは OpenXR などによる HMD の位置・姿勢追跡が動作していることが前提です。
 - **通信**　`ws://127.0.0.1:3000/ws` を購読します。入力は選択中の人物の数値データです。カメラ映像の処理はブラウザが担当します。外部の WebSocket アセットは不要です。
 - **範囲**　Quest Link / Air Link のように Unity アプリを PC で動かす構成を想定しています。ヘッドセット単体で動くアプリや WebGL は対象外です。XR Interaction Toolkit の特定バージョンには依存しません。
 
@@ -13,14 +13,23 @@ Unity の **Window → Package Manager**（Unity 6 では **Window → Package M
 | 手元にあるもの | 操作 |
 |---|---|
 | Git | **＋ → Add / Install package from git URL** で下の URL を貼り付けます |
-| `com.dse.stride-1.0.0.tgz` | **＋ → Add / Install package from tarball** で圧縮したまま選びます |
+| `com.dse.stride-1.1.0.tgz` | **＋ → Add / Install package from tarball** で圧縮したまま選びます |
 | リポジトリのクローン | **＋ → Add / Install package from disk** で `unity/package.json` を選びます |
 
 ```text
 https://github.com/dse-leading-edge-technology-study/stride.git?path=/unity
 ```
 
-Unity Registry の `com.unity.nuget.newtonsoft-json` が依存関係として入ります。別の `Newtonsoft.Json.dll` が Assets にあるプロジェクトでは二重参照に注意してください。
+Unity Package Manager が XR Core Utilities と Newtonsoft Json の依存関係を解決します。別の `Newtonsoft.Json.dll` が Assets にあるプロジェクトでは二重参照に注意してください。
+
+### Unity 6.7 LTS での導入・更新
+
+- **新規導入**　[Install package from tarball](https://docs.unity3d.com/6000.7/Documentation/Manual/upm-ui-tarball.html) または [Install package from git URL](https://docs.unity3d.com/6000.7/Documentation/Manual/upm-ui-giturl.html) を使います。配布する tarball は npm で作成した未署名のローカルパッケージです。
+- **1.0.0 からの更新**　Git URL で追加済みなら Package Manager で Stride VR Locomotion を選び **Update** を押します。以前のコミットを指定していた場合は上記 URL で追加し直します。tarball からは新しいファイルを選び直します。バージョンが 1.1.0 になったことを確認します。
+- **XR 設定**　PC 用の OpenXR などを有効にして、まず HMD 単体でトラッキングできることを確認します。Unity 6.7 同梱の XR Core Utilities 6.0.0 に対応しています。パッケージの `unity` 値 2022.3 は最低対応バージョンです。
+- **既存シーン**　設定済みの `Head` は維持します。XR Origin の `Camera` から選び直す場合は、先に `Head` を空にしてセットアップを再実行してください。`Origin Base GameObject` を別のオブジェクトに指定している場合は、そちらに移動コンポーネントを 1 組だけ置きます。
+
+[バージョン別の検証結果と Play Mode の実行手順](https://github.com/dse-leading-edge-technology-study/stride/blob/main/docs/unity-validation.md)
 
 ## 2. 送信を始める
 
@@ -63,7 +72,7 @@ npm run replay:unity -- in-place
 ## 4. 実際の XR シーンで使う
 
 1. XR Origin があるシーンを開き、Hierarchy で **XR Origin のルート**を選びます。足元が原点で、親を含む Scale は (1, 1, 1) を想定します。
-2. **Tools → Stride → Set Up Selected XR Origin** を実行します。ルートに `Stride Receiver`、`Stride Locomotion`、`Character Controller` が揃います。既存のコントローラー設定は保持します。`Head` に HMD の子カメラが入っていることを確認します。
+2. **Tools → Stride → Set Up Selected XR Origin** を実行します。XR Origin の移動対象（未指定ならルート）に `Stride Receiver`、`Stride Locomotion`、`Character Controller` が揃います。既存のコントローラー設定は保持します。`Head` が空なら XR Origin の `Camera` を優先し、未指定の場合は配下のカメラが 1 台ならそのカメラを選びます。複数台ある場合は、有効な `MainCamera` が 1 台に決まるときだけ自動選択します。
 3. 既存の Continuous Move Provider や独自の前進処理は無効にし、水平移動を二重に適用しないようにします。ターン操作は併用できます。別の処理がカプセルのサイズを管理している場合は `Fit Capsule To Head` をオフにします。`Min Move Distance` は 0 を推奨します。
 4. **Require Tracked Headset をオン、Allow Playback をオフ**にします。必要なら空の XR シーンでルートを選択し **Tools → Stride → Add Test Track at Selected Rig** でコースを追加します。既存の壁・床との重なりを避けます。テストコースはリグの外に置きます。
 5. Web UI の「カメラ」を選び、装着した HMD の追跡が有効な状態で Play に入ります。最初は `Speed Multiplier` を 0.5 程度に設定し、その場で交互に足を上げます。停止、方向転換、ブラウザの停止、カメラの視野から外れた場合を確認します。
@@ -91,9 +100,9 @@ npm run replay:unity -- in-place
 
 | 項目 | 既定値 | 動作 |
 |---|---|---|
-| Head | 子カメラ | HMD の追跡対象。カメラが複数ある場合は明示指定します |
+| Head | XR Origin の Camera または子カメラ | HMD の追跡対象。見学者用カメラなどもある場合は明示指定を推奨します |
 | Heading | Head | Head は視線、Origin はルート、Custom は Custom Forward に指定した手や腰などの Transform の正面を水平面に投影します |
-| Require Tracked Headset | オン | `XRNode.Head` の `isTracked` が取れない、または false の場合は停止します |
+| Require Tracked Headset | オン | `isTracked` が false なら停止。フラグ自体が提供されない場合は `trackingState` が位置・回転の両方を示すときだけ移動します |
 | Check User Presence | オン | 装着センサーが未装着を通知した場合は停止します。センサー非対応機器では追跡の有効性で判定します |
 | Movement Enabled | オン | 手動で移動を許可・停止します |
 | Speed Multiplier | 1 | 受信速度に 0〜5 倍を適用します。実際の一歩の長さは Web UI 側で調整します |
@@ -128,7 +137,7 @@ public sealed class StrideSpeedInput : MonoBehaviour
 | Suspended / Waiting | Unity の Game ビューにフォーカスを戻し、カメラの次のフレームを待ちます |
 | PlaybackBlocked / PersonMismatch | 入力の種類と人物 ID を確認します |
 | Stale | カメラの FPS、PC の負荷、PC 時計の変動を確認します。タイムアウトを長くすると無通信時の停止が遅れます |
-| Check HMD tracking / presence | HMD の装着、OpenXR の初期化と `isTracked` を確認します |
+| Check HMD tracking / presence | HMD の装着、OpenXR の初期化と `isTracked` または `trackingState` を確認します |
 | 速度指令が出ているが進まない | コライダー、Min Move Distance、重複する移動処理、進行方向、Game ビューのフォーカスを確認します |
 
 [検証結果とテスト手順](https://github.com/dse-leading-edge-technology-study/stride/blob/main/docs/unity-validation.md)

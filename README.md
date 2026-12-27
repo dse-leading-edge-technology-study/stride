@@ -8,7 +8,7 @@ PCとウェブカメラで使うローカルアプリです。ブラウザが映
 
 ## Unity で VR 空間を歩く
 
-同じ PC で動く Unity の XR Origin を、足踏みの速度に合わせて移動できます。[Stride VR Locomotion の導入手順](unity/README.md)と[実写を使った受信テスト](docs/unity-validation.md)を用意しました。
+Stride VR Locomotion 1.1.0 は Unity 6.7 LTS に対応し、同じ PC で動く XR Origin を足踏みの速度に合わせて移動します。[Stride VR Locomotion の導入手順](unity/README.md)と[実写を使った受信テスト](docs/unity-validation.md)を用意しました。
 
 Unity の Package Manager で Git URL を指定してインストールします。
 

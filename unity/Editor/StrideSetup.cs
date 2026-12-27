@@ -11,14 +11,18 @@ namespace Dse.Stride.Editor
         [MenuItem(Menu + "Set Up Selected XR Origin", false, 10)]
         private static void SetUpSelected()
         {
-            var root = Selection.activeGameObject;
-            var camera = Camera.main;
-            if (root && (!camera || !camera.transform.IsChildOf(root.transform)))
-                camera = root.GetComponentInChildren<Camera>(true);
-            if (!root || !root.scene.IsValid() || !camera || camera.transform == root.transform)
+            var selection = Selection.activeGameObject;
+            if (!selection || !selection.scene.IsValid() ||
+                !StrideRig.TryResolve(selection, out var root, out var head))
             {
                 EditorUtility.DisplayDialog("Stride",
-                    "Hierarchy で HMD カメラを子に持つ XR Origin のルートを選択してください。", "OK");
+                    "Hierarchy で XR Origin を選び、Camera に移動対象の子の HMD カメラを指定してください。", "OK");
+                return;
+            }
+            if (root != selection && selection.TryGetComponent<StrideLocomotion>(out _))
+            {
+                EditorUtility.DisplayDialog("Stride",
+                    "選択したオブジェクトに既存の Stride Locomotion があります。二重移動を防ぐため、先に Origin Base GameObject の設定を確認してください。", "OK");
                 return;
             }
             if (root.TryGetComponent<Rigidbody>(out var rb) && !rb.isKinematic)
@@ -29,13 +33,14 @@ namespace Dse.Stride.Editor
             }
             var group = Undo.GetCurrentGroup();
             Undo.SetCurrentGroupName("Set up Stride");
-            var walker = Configure(root, camera);
+            var walker = Configure(root, head);
             Undo.CollapseUndoOperations(group);
+            Selection.activeGameObject = root;
             EditorGUIUtility.PingObject(walker);
             Debug.Log("Stride: Head に HMD カメラが割り当てられているか確認してください。既存の連続移動はオフにしてください。", walker);
         }
 
-        private static StrideLocomotion Configure(GameObject root, Camera camera)
+        private static StrideLocomotion Configure(GameObject root, Transform head)
         {
             if (!root.TryGetComponent<CharacterController>(out _))
             {
@@ -51,7 +56,7 @@ namespace Dse.Stride.Editor
             if (!root.TryGetComponent<StrideLocomotion>(out var walker))
                 walker = Undo.AddComponent<StrideLocomotion>(root);
             Undo.RecordObject(walker, "Assign Stride head camera");
-            if (!walker.Head) walker.Head = camera.transform;
+            if (!walker.Head) walker.Head = head;
             if (PrefabUtility.IsPartOfPrefabInstance(walker))
                 PrefabUtility.RecordPrefabInstancePropertyModifications(walker);
             return walker;
@@ -76,7 +81,7 @@ namespace Dse.Stride.Editor
             camera.stereoTargetEye = StereoTargetEyeMask.None;
             camera.nearClipPlane = 0.05f;
             camera.fieldOfView = 73;
-            var walker = Configure(root, camera);
+            var walker = Configure(root, camera.transform);
             walker.RequireTrackedHeadset = false;
             walker.ApplyGravity = true;
             root.GetComponent<StrideReceiver>().Input.AllowPlayback = true;

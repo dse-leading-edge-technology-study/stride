@@ -1,7 +1,7 @@
 {
   "name": "Dse.Stride.Tests",
   "rootNamespace": "Dse.Stride.Tests",
-  "references": ["Dse.Stride"],
+  "references": ["Dse.Stride", "Unity.XR.CoreUtils"],
   "optionalUnityReferences": ["TestAssemblies"],
   "autoReferenced": false
 }
