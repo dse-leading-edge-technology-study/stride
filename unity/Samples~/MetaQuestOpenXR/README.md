@@ -60,4 +60,4 @@ adb reverse --list
 - `Check HMD tracking` が出たら、ヘッドセットの装着と位置・回転の追跡を確認します。足踏みをしていないときにも追跡が失われると `Ready` に代わって表示されます。
 - `Disconnected` はサーバー、ポート、Android の Internet Access、USB 転送を確認します。`Offline` は PC 側のカメラ送信を確認します。`PlaybackBlocked` はカメラ専用設定による停止です。
 - `Stale` は古い入力のための安全停止です。送信間隔、PC の負荷、USB 接続を確認します。既定のタイムアウトは 200 ms です。無通信時や HMD の追跡が切れたときに水平移動が止まることも確認してください。
-- シーンの参照を検査するには、Unity Test Framework を入れたプロジェクトで **Window → General → Test Runner → EditMode** から `QuestWalkSceneTests` を実行します。ボードの状態表示は `QuestWalkSignTests` で確認できます。
+- Unity Test Framework を入れたプロジェクトでは **Window → General → Test Runner → EditMode** から `QuestWalkSceneTests` を実行します。シーンの参照と、頭がリグの中心からずれた状態での X による復帰を検査します。ボードの状態表示は `QuestWalkSignTests` で確認できます。

@@ -22,11 +22,13 @@ namespace Dse.Stride.Samples.MetaQuest
 
         private void Awake()
         {
-            start = origin.Origin.transform.position;
+            CaptureStart();
             resume = buttons["Walk/Start"];
             stop = buttons["Walk/Stop"];
             reset = buttons["Walk/Reset"];
         }
+
+        internal void CaptureStart() => start = origin.Origin.transform.position;
 
         private void OnEnable()
         {
@@ -60,20 +62,26 @@ namespace Dse.Stride.Samples.MetaQuest
 
         private void Update()
         {
-            if (stop.WasPressedThisFrame() || stop.IsPressed())
-            {
-                if (walker.MovementEnabled) walker.StopImmediately();
-            }
-            else if (!walker.MovementEnabled)
-            {
-                if (reset.WasPressedThisFrame()) ReturnToStart();
-                else if (resume.WasPressedThisFrame()) walker.ResumeMovement();
-            }
+            ApplyButtons(stop.WasPressedThisFrame() || stop.IsPressed(),
+                reset.WasPressedThisFrame(), resume.WasPressedThisFrame());
 
             // Only the sign is throttled. The stop button is checked before every LateUpdate.
             if (Time.unscaledTime < nextDisplay) return;
             nextDisplay = Time.unscaledTime + 0.1f;
             sign.text = Status();
+        }
+
+        internal void ApplyButtons(bool stopPressed, bool resetPressed, bool resumePressed)
+        {
+            if (stopPressed)
+            {
+                if (walker.MovementEnabled) walker.StopImmediately();
+            }
+            else if (!walker.MovementEnabled)
+            {
+                if (resetPressed) ReturnToStart();
+                else if (resumePressed) walker.ResumeMovement();
+            }
         }
 
         private string Status()
@@ -99,8 +107,14 @@ namespace Dse.Stride.Samples.MetaQuest
             position.y = origin.Camera.transform.position.y;
             bool wasEnabled = body.enabled;
             body.enabled = false;
-            if (origin.MoveCameraToWorldLocation(position)) walker.ResetDistance();
-            body.enabled = wasEnabled;
+            try
+            {
+                if (origin.MoveCameraToWorldLocation(position)) walker.ResetDistance();
+            }
+            finally
+            {
+                body.enabled = wasEnabled;
+            }
         }
     }
 }

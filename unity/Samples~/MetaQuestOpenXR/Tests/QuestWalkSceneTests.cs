@@ -89,5 +89,57 @@ namespace Dse.Stride.Samples.MetaQuest.Tests
             Assert.AreEqual(5, pier.GetComponents<BoxCollider>().Count(c => c.enabled && !c.isTrigger));
             Assert.AreEqual("Stride/Samples/Quest Pier", pier.GetComponent<MeshRenderer>().sharedMaterial.shader.name);
         }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void ResetReturnsOffsetHeadToStartOnlyWhileStopped(bool controllerEnabled)
+        {
+            var sample = Only<QuestWalk>();
+            var origin = Only<XROrigin>();
+            var rig = origin.Origin.transform;
+            var head = origin.Camera.transform;
+            var walker = Only<StrideLocomotion>();
+            var body = Only<CharacterController>();
+            var start = new Vector3(-0.25f, 0f, 0.5f);
+            rig.position = start;
+            sample.CaptureStart();
+
+            // The preview scene has no live tracking or physics. Seed a completed walk
+            // with a non-zero distance so omitting ResetDistance would fail the test.
+            typeof(StrideLocomotion).GetProperty(nameof(StrideLocomotion.DistanceMetres))
+                .SetValue(walker, 6.5d);
+            body.enabled = controllerEnabled;
+            rig.SetPositionAndRotation(new Vector3(0.3f, 0.12f, 7f), Quaternion.Euler(0, 37, 0));
+            origin.CameraFloorOffsetObject.transform.localPosition = Vector3.zero;
+            head.localPosition = new Vector3(0.32f, 1.61f, -0.18f);
+            head.localRotation = Quaternion.Euler(12, -24, 6);
+            var previous = head.position;
+            var localPosition = head.localPosition;
+            var localRotation = head.localRotation;
+            var rigRotation = rig.rotation;
+
+            sample.ApplyButtons(stopPressed: false, resetPressed: false, resumePressed: true);
+            Assert.IsTrue(walker.MovementEnabled);
+            sample.ApplyButtons(stopPressed: false, resetPressed: true, resumePressed: false);
+            Assert.AreEqual(previous, head.position, "X must not teleport a moving rig.");
+            Assert.AreEqual(6.5d, walker.DistanceMetres);
+
+            sample.ApplyButtons(stopPressed: true, resetPressed: false, resumePressed: false);
+            Assert.IsFalse(walker.MovementEnabled);
+            Assert.AreEqual(6.5d, walker.DistanceMetres);
+            sample.ApplyButtons(stopPressed: false, resetPressed: true, resumePressed: false);
+
+            Assert.AreEqual(start.x, head.position.x, 0.0001f);
+            Assert.AreEqual(start.z, head.position.z, 0.0001f);
+            Assert.AreEqual(previous.y, head.position.y, 0.0001f);
+            Assert.AreEqual(localPosition, head.localPosition);
+            Assert.Less(Quaternion.Angle(localRotation, head.localRotation), 0.05f);
+            Assert.Less(Quaternion.Angle(rigRotation, rig.rotation), 0.05f);
+            Assert.AreEqual(controllerEnabled, body.enabled);
+            Assert.IsFalse(walker.MovementEnabled);
+            Assert.Zero(walker.DistanceMetres);
+            Assert.Zero(walker.RequestedSpeed);
+            Assert.Zero(walker.ActualSpeed);
+        }
     }
 }
