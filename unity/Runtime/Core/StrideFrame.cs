@@ -13,10 +13,11 @@ namespace Dse.Stride
         public readonly float Speed, Cadence;
         public readonly bool Provisional, Held;
         public readonly long Sequence, SentAt;
+        internal readonly long MonoMs;
         public readonly double? InputSeconds;
 
         private StrideFrame(string state, string source, int person, double speed, double cadence,
-            bool provisional, bool held, long sequence, long sentAt, double? inputSeconds)
+            bool provisional, bool held, long sequence, long sentAt, long monoMs, double? inputSeconds)
         {
             State = state;
             Source = source;
@@ -25,6 +26,7 @@ namespace Dse.Stride
             Cadence = (float)cadence;
             Sequence = sequence;
             SentAt = sentAt;
+            MonoMs = monoMs;
             Provisional = provisional;
             Held = held;
             InputSeconds = inputSeconds;
@@ -43,7 +45,7 @@ namespace Dse.Stride
         {
             var names = new DefaultJsonNameTable();
             foreach (string key in new[] { "state", "source", "person", "speed", "cadence", "provisional",
-                                           "held", "seq", "sentAt", "time" })
+                                           "held", "seq", "sentAt", "monoMs", "time" })
                 names.Add(key);
             return names;
         }
@@ -52,7 +54,7 @@ namespace Dse.Stride
         private enum Field
         {
             State = 1, Source = 2, Person = 4, Speed = 8, Cadence = 16, Provisional = 32, Held = 64,
-            Sequence = 128, SentAt = 256, Time = 512,
+            Sequence = 128, SentAt = 256, Time = 512, MonoMs = 1024,
             Required = State | Source | Person | Speed | Cadence | Sequence | SentAt,
             Live = Required | Provisional | Held
         }
@@ -69,7 +71,7 @@ namespace Dse.Stride
             double speed = 0, cadence = 0;
             double? time = null;
             bool provisional = false, held = false;
-            long sequence = 0, sentAt = 0;
+            long sequence = 0, sentAt = 0, monoMs = 0;
             Field seen = 0;
             try
             {
@@ -126,6 +128,11 @@ namespace Dse.Stride
                             if (!(r.Value is long timestamp)) return false;
                             sentAt = timestamp;
                             break;
+                        case "monoMs":
+                            field = Field.MonoMs;
+                            if (!(r.Value is long monotonic) || monotonic <= 0) return false;
+                            monoMs = monotonic;
+                            break;
                         case "time":
                             field = Field.Time;
                             if (r.TokenType == JsonToken.Null) break;
@@ -154,7 +161,7 @@ namespace Dse.Stride
             }
             else if (speed != 0 || cadence != 0 ||
                      (!offline && state != "idle" && state != "lost" && state != "paused")) return false;
-            frame = new StrideFrame(state, source, person, speed, cadence, provisional, held, sequence, sentAt, time);
+            frame = new StrideFrame(state, source, person, speed, cadence, provisional, held, sequence, sentAt, monoMs, time);
             return true;
         }
     }

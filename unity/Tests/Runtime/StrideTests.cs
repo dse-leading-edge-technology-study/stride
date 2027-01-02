@@ -6,6 +6,7 @@ namespace Dse.Stride.Tests
     public class StrideTests
     {
         private const long Epoch = 1798189479582;
+        private const long RelayStart = 4000;
         private StrideStream stream;
         private StrideInputSettings settings;
 
@@ -18,6 +19,8 @@ namespace Dse.Stride.Tests
         private static string Next(int seq, int ms, string json = Sample) =>
             json.Replace("\"seq\":2", "\"seq\":" + seq).Replace(Epoch.ToString(), (Epoch + ms).ToString());
         private static string Held(int seq, int ms) => Next(seq, ms).Replace("\"held\":false", "\"held\":true");
+        private static string Synced(int seq, int ms, int? wallMs = null, string json = Sample) =>
+            Next(seq, wallMs ?? ms, json).Replace("}", ",\"monoMs\":" + (RelayStart + ms) + "}");
         private void Receive(string json, int ms = 0) => stream.Receive(json, Epoch + ms, Ticks(ms));
         private StrideReading Read(int ms = 0) => stream.Read(settings, Epoch + ms, Ticks(ms));
 
@@ -35,24 +38,91 @@ namespace Dse.Stride.Tests
         public void HeadsetClockSkewDoesNotChangeTheStopDeadline(int skew)
         {
             var local = Epoch + skew;
-            stream.Reset(true, Epoch, Ticks(1000));
-            stream.Receive(Sample, local, Ticks(1010));
+            stream.Reset(true, RelayStart, Ticks(1000));
+            stream.Receive(Synced(2, 0), local, Ticks(1010));
             Assert.Zero(stream.Read(settings, local, Ticks(1010)).Speed, "Cached sample");
-            stream.Receive(Next(3, 20), local, Ticks(1030));
+            stream.Receive(Synced(3, 20), local, Ticks(1030));
             var moving = stream.Read(settings, local, Ticks(1030));
             Assert.AreEqual(1.4f, moving.Speed);
-            Assert.AreEqual(10, moving.AgeMilliseconds);
-            Assert.AreEqual(StrideStatus.Stale, stream.Read(settings, local, Ticks(1221)).Status);
+            Assert.AreEqual(11, moving.AgeMilliseconds, "Transport and timestamp rounding");
+            Assert.AreEqual(StrideStatus.Stale, stream.Read(settings, local, Ticks(1220)).Status);
 
-            stream.Receive(Next(4, 260), local, Ticks(1270));
+            stream.Receive(Synced(4, 260), local, Ticks(1270));
             Assert.AreEqual(StrideStatus.Walking, stream.Read(settings, local, Ticks(1270)).Status);
-            stream.Receive(Next(5, 270).Replace("walking", "idle").Replace("1.4", "0"), local, Ticks(1280));
+            var idle = Sample.Replace("walking", "idle").Replace("1.4", "0").Replace("120", "0");
+            stream.Receive(Synced(5, 270, json: idle), local, Ticks(1280));
+            Assert.AreEqual(StrideStatus.Idle, stream.Read(settings, local, Ticks(1280)).Status);
             Assert.Zero(stream.Read(settings, local, Ticks(1280)).Speed);
 
             stream.Reset(true);
             stream.Receive(Offline, local, Ticks(1300));
             stream.Receive(Sample, local, Ticks(1320));
             Assert.AreEqual(StrideStatus.Stale, stream.Read(settings, local, Ticks(1320)).Status);
+        }
+
+        [Test]
+        public void WallClockStepsDoNotHideTransportDelayOrRejectFreshInput()
+        {
+            stream.Reset(true, RelayStart);
+            Receive(Synced(2, -1500)); // Old cached snapshot.
+            Receive(Synced(3, 10, 1010), 20);
+            Assert.AreEqual(1.4f, Read(20).Speed);
+            Receive(Synced(4, 30, -970), 40);
+            Assert.AreEqual(1.4f, Read(40).Speed);
+            // A one-second forward wall clock step exactly masks the network delay in sentAt.
+            Receive(Synced(5, 50, 1050), 1050);
+            Assert.AreEqual(StrideStatus.Stale, Read(1050).Status);
+            Assert.Zero(Read(1050).Speed);
+            Assert.IsTrue(stream.ClockFault);
+        }
+
+        [Test]
+        public void ExpiredSyncStopsEvenBeforeTheNetworkTimerRuns()
+        {
+            const int expiry = StrideStream.ClockLifetimeMs;
+            stream.Reset(true, RelayStart);
+            Receive(Synced(2, 0));
+            Receive(Synced(3, expiry - 20), expiry - 10);
+            Assert.Greater(Read(expiry - 1).Speed, 0);
+            Assert.Zero(Read(expiry).Speed);
+            Receive(Synced(4, expiry + 1), expiry + 1);
+            Assert.IsTrue(stream.ClockFault);
+            Assert.Zero(Read(expiry + 1).Speed);
+        }
+
+        [TestCase("missing")]
+        [TestCase("future")]
+        [TestCase("backward")]
+        public void InvalidSyncStaysStoppedUntilAHandshakeAndANewLiveFrame(string problem)
+        {
+            stream.Reset(true, RelayStart);
+            Receive(Synced(2, 0));
+            Receive(Synced(3, 5), 10);
+            Assert.Greater(Read(10).Speed, 0);
+            Receive(problem == "missing" ? Next(4, 20) : Synced(4, problem == "future" ? 40 : 3), 20);
+            Assert.IsTrue(stream.ClockFault);
+            Assert.Zero(Read(20).Speed);
+            Receive(Synced(5, 30), 30);
+            Assert.Zero(Read(30).Speed);
+            stream.Reset(true, RelayStart + 40, Ticks(40));
+            Receive(Synced(5, 30), 45);
+            Assert.IsFalse(stream.ClockFault);
+            Assert.Zero(Read(45).Speed);
+            Receive(Synced(6, 50), 55);
+            Assert.AreEqual(1.4f, Read(55).Speed);
+        }
+
+        [Test]
+        public void HeldStepUsesMonotonicMeasurementEvenAcrossWallClockCorrections()
+        {
+            stream.Reset(true, RelayStart);
+            Receive(Synced(2, 0));
+            Receive(Synced(3, 10), 10);
+            var hold = Sample.Replace("\"held\":false", "\"held\":true");
+            Receive(Synced(4, 150, 1150, hold), 150);
+            Receive(Synced(5, 250, -750, hold), 250);
+            Assert.Greater(Read(308).Speed, 0);
+            Assert.Zero(Read(310).Speed);
         }
 
         [Test]

@@ -42,7 +42,9 @@ adb reverse --list
 
 **Build And Run** で起動します。USB 接続中は Quest のローカルポート 3000 が PC の同じポートに転送されます。ケーブルを挿し直した場合は再設定してください。終了後は `adb reverse --remove tcp:3000` でこの転送を解除できます。
 
-この構成は PC と USB 接続を使う開発用です。サーバーはループバック専用のままです。`Sync Android Clock` がオンの場合は Android で `/ws?clock=1` に接続し、最初に `clock` を送って中継時刻を取得します。古いサーバーを使うと接続できません。ポートを変えるときは `PORT`、`Stride Receiver → Port`、転送の両方のポートを一致させます。
+この構成は PC と USB 接続を使う開発用です。サーバーはループバック専用のままです。PC 側もこのサンプルと同じ版に更新してください。ポートを変えるときは `PORT`、`Stride Receiver → Port`、転送の両方のポートを一致させます。
+
+`Sync Android Clock` がオンの場合、Android は `/ws?clock=1` で `clock` を送り、中継サーバーの単調時刻を受け取ります。各フレームの `monoMs` も同じ時計の値です。PC の日時を変更しても入力の古さには影響しません。60 秒ごと、または時刻の異常を検出したときに移動を一時停止し、再接続して同期を取り直します。接続直後のキャッシュでは移動せず、次の新しい歩行データを待ちます。
 
 ## 操作
 
@@ -58,4 +60,4 @@ adb reverse --list
 - `Check HMD tracking` が出たら、ヘッドセットの装着と位置・回転の追跡を確認します。足踏みをしていないときにも追跡が失われると `Ready` に代わって表示されます。
 - `Disconnected` はサーバー、ポート、Android の Internet Access、USB 転送を確認します。`Offline` は PC 側のカメラ送信を確認します。`PlaybackBlocked` はカメラ専用設定による停止です。
 - `Stale` は古い入力のための安全停止です。送信間隔、PC の負荷、USB 接続を確認します。既定のタイムアウトは 200 ms です。無通信時や HMD の追跡が切れたときに水平移動が止まることも確認してください。
-- シーンの参照を検査するには、Unity Test Framework を入れたプロジェクトで **Window → General → Test Runner → EditMode** から `QuestWalkSceneTests` を実行します。
+- シーンの参照を検査するには、Unity Test Framework を入れたプロジェクトで **Window → General → Test Runner → EditMode** から `QuestWalkSceneTests` を実行します。ボードの状態表示は `QuestWalkSignTests` で確認できます。

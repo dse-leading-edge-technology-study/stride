@@ -125,7 +125,9 @@ namespace Dse.Stride.Tests
             Assert.IsTrue(receiver.Completion.Wait(2000));
             receiver = new StrideClient(port, syncClock: true);
             Assert.IsTrue(SpinWait.SpinUntil(() => receiver.Read(settings).Frame.Sequence > 0, 3000));
-            Assert.Zero(receiver.Read(settings).Speed);
+            var cached = receiver.Read(settings);
+            Assert.Greater(cached.Frame.MonoMs, 0L);
+            Assert.Zero(cached.Speed);
             Send(sender);
             Assert.AreEqual(1.6f, Expect(StrideStatus.Walking).Speed);
             Send(sender, Walking.Replace("walking", "idle"));

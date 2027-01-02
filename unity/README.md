@@ -90,7 +90,7 @@ npm run replay:unity -- in-place
 | 項目 | 既定値 | 動作 |
 |---|---|---|
 | Port | 3000 | サーバーの `PORT` と一致させます。接続先はループバック固定です |
-| Sync Android Clock | オフ | Android で接続時に中継時刻を取得します。Quest Walk ではオンです。USB 転送と同じ版の中継サーバーを使います |
+| Sync Android Clock | オフ | Quest Walk ではオンです。Android は PC と USB で接続し、中継サーバーの単調時刻に合わせます。60 秒ごとの再同期中は移動を止めます。PC 側も同じ版を使います |
 | Timeout Milliseconds | 200 | 50〜500 ms。中継時刻と受信後の単調時計で判定します。無通信時は期限を過ぎた最初の読み取りでゼロになります |
 | Allow Playback | オフ | オンにすると camera に加えて demo / file を受け付けます |
 | Allow Provisional | オン | 一歩目の暫定速度を使います。片足を上げるだけで動きたくない場合はオフにします |

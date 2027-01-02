@@ -39,28 +39,36 @@ namespace Dse.Stride
         {
             while (!token.IsCancellationRequested)
             {
+                using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(token);
                 try
                 {
                     using var socket = new ClientWebSocket();
-                    using var stop = token.Register(socket.Abort);
+                    using var stop = lifetime.Token.Register(socket.Abort);
                     using (var timeout = CancellationTokenSource.CreateLinkedTokenSource(token))
                     {
                         timeout.CancelAfter(3000);
                         await socket.ConnectAsync(endpoint, timeout.Token).ConfigureAwait(false);
-                        if (syncClock) await SyncClock(socket, timeout.Token).ConfigureAwait(false);
+                        if (syncClock)
+                        {
+                            // Expiry also interrupts a silent or partially read socket. A new connection
+                            // orders the clock reply before the snapshot and discards any queued motion.
+                            lifetime.CancelAfter(StrideStream.ClockLifetimeMs);
+                            await SyncClock(socket, timeout.Token).ConfigureAwait(false);
+                        }
                         else stream.Reset(true);
                     }
 
                     error = null;
-                    await ReceiveAsync(socket, token).ConfigureAwait(false);
+                    await ReceiveAsync(socket, lifetime.Token).ConfigureAwait(false);
                 }
-                catch (Exception ex) when (!token.IsCancellationRequested)
+                catch (Exception) when (lifetime.IsCancellationRequested) { continue; }
+                catch (Exception ex)
                 {
                     error = ex.Message;
                 }
-                catch (Exception) when (token.IsCancellationRequested) { return; }
                 finally { stream.Reset(false); }
 
+                if (lifetime.IsCancellationRequested) continue;
                 try { await Task.Delay(750, token).ConfigureAwait(false); }
                 catch (OperationCanceledException) { return; }
             }
@@ -111,6 +119,8 @@ namespace Dse.Stride
                 var json = await ReadTextAsync(socket, bytes, token).ConfigureAwait(false);
                 if (json == null) return;
                 stream.Receive(json, StrideStream.Now, StrideStream.Ticks);
+                if (syncClock && stream.ClockFault)
+                    throw new IOException("Relay clock out of sync. Stopping and resynchronizing.");
             }
         }
 
