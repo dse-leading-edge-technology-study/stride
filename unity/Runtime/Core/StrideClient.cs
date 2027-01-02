@@ -13,6 +13,8 @@ namespace Dse.Stride
     internal sealed class StrideClient : IDisposable
     {
         private const int MaxMessageBytes = 8192;
+        private const int MaxClockBytes = 16;
+        private static readonly UTF8Encoding Utf8 = new UTF8Encoding(false, true);
         private readonly StrideStream stream = new StrideStream();
         private readonly CancellationTokenSource shutdown = new CancellationTokenSource();
         private readonly Uri endpoint;
@@ -67,39 +69,48 @@ namespace Dse.Stride
         private async Task SyncClock(ClientWebSocket socket, CancellationToken token)
         {
             var request = new ArraySegment<byte>(Encoding.ASCII.GetBytes("clock"));
-            var buffer = new byte[16];
             long startTicks = StrideStream.Ticks;
             await socket.SendAsync(request, WebSocketMessageType.Text, true, token).ConfigureAwait(false);
-            var message = await socket.ReceiveAsync(new ArraySegment<byte>(buffer), token).ConfigureAwait(false);
-            if (message.MessageType != WebSocketMessageType.Text || !message.EndOfMessage ||
-                !long.TryParse(Encoding.ASCII.GetString(buffer, 0, message.Count), NumberStyles.None,
-                    CultureInfo.InvariantCulture, out long time) || time <= 0)
-                throw new InvalidDataException("Expected relay time. Update the Stride server.");
+            long time = await ReadClockReplyAsync(socket, token).ConfigureAwait(false);
             if (StrideStream.Ticks - startTicks > Stopwatch.Frequency / 10)
                 throw new IOException("Clock response exceeded 100 ms. Retrying.");
             stream.Reset(true, time, startTicks);
         }
 
+        internal static async Task<long> ReadClockReplyAsync(WebSocket socket, CancellationToken token)
+        {
+            var reply = await ReadTextAsync(socket, new byte[MaxClockBytes + 1], token).ConfigureAwait(false);
+            if (!long.TryParse(reply, NumberStyles.None, CultureInfo.InvariantCulture, out long time) || time <= 0)
+                throw new InvalidDataException("Expected relay time. Update the Stride server.");
+            return time;
+        }
+
+        // Reserve one byte beyond the limit so a final empty fragment is legal at exactly the limit.
+        private static async Task<string> ReadTextAsync(WebSocket socket, byte[] bytes, CancellationToken token)
+        {
+            int offset = 0;
+            WebSocketReceiveResult part;
+            do
+            {
+                part = await socket.ReceiveAsync(
+                    new ArraySegment<byte>(bytes, offset, bytes.Length - offset), token).ConfigureAwait(false);
+                if (part.MessageType == WebSocketMessageType.Close) return null;
+                if (part.MessageType != WebSocketMessageType.Text)
+                    throw new InvalidDataException("Expected a Stride text packet.");
+                offset += part.Count;
+                if (offset >= bytes.Length) throw new InvalidDataException("Stride packet too large.");
+            } while (!part.EndOfMessage);
+            return Utf8.GetString(bytes, 0, offset);
+        }
+
         private async Task ReceiveAsync(ClientWebSocket socket, CancellationToken token)
         {
-            var bytes = new byte[MaxMessageBytes];
-            var utf8 = new UTF8Encoding(false, true);
+            var bytes = new byte[MaxMessageBytes + 1];
             while (!token.IsCancellationRequested)
             {
-                int offset = 0;
-                WebSocketReceiveResult part;
-                do
-                {
-                    if (offset == bytes.Length) throw new InvalidDataException("Stride packet too large.");
-                    part = await socket.ReceiveAsync(
-                        new ArraySegment<byte>(bytes, offset, bytes.Length - offset), token).ConfigureAwait(false);
-                    if (part.MessageType == WebSocketMessageType.Close) return;
-                    if (part.MessageType != WebSocketMessageType.Text)
-                        throw new InvalidDataException("Expected a Stride text packet.");
-                    offset += part.Count;
-                } while (!part.EndOfMessage);
-
-                stream.Receive(utf8.GetString(bytes, 0, offset), StrideStream.Now, StrideStream.Ticks);
+                var json = await ReadTextAsync(socket, bytes, token).ConfigureAwait(false);
+                if (json == null) return;
+                stream.Receive(json, StrideStream.Now, StrideStream.Ticks);
             }
         }
 
