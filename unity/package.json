@@ -1,11 +1,18 @@
 {
   "name": "com.dse.stride",
   "displayName": "Stride VR Locomotion",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "unity": "2022.3",
   "description": "Walk in place with the Stride webcam monitor. Local WebSocket receiver, collision-aware XR Origin movement and an Editor test course.",
   "keywords": ["vr", "xr", "locomotion", "websocket", "stride"],
   "license": "ISC",
+  "samples": [
+    {
+      "displayName": "Meta Quest OpenXR",
+      "description": "Walk in place on a 10 m pier with a tracked headset. Enable OpenXR and the Oculus Touch Controller Profile before importing.",
+      "path": "Samples~/MetaQuestOpenXR"
+    }
+  ],
   "dependencies": {
     "com.unity.nuget.newtonsoft-json": "3.2.2",
     "com.unity.xr.core-utils": "2.2.1",

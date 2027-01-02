@@ -1,0 +1,11 @@
+{
+  "name": "Dse.Stride.Samples.MetaQuest",
+  "rootNamespace": "Dse.Stride.Samples.MetaQuest",
+  "references": [
+    "Dse.Stride",
+    "Unity.InputSystem",
+    "Unity.XR.CoreUtils",
+    "Unity.XR.Management",
+    "Unity.XR.OpenXR"
+  ]
+}

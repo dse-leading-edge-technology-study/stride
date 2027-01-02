@@ -2,6 +2,18 @@
 
 [導入ガイド](../unity/README.md) ・ [Web UI の実写試験](../REAL.md)
 
+## Meta Quest OpenXR サンプル 1.2.0
+
+[Quest Walk](../unity/Samples~/MetaQuestOpenXR/README.md) の対象は Unity 6.7 です。PC 上で次の検証を行いました。
+
+- Unity 6000.7.1f1 のアセンブリ、OpenXR Plugin 1.19.1、Input System 6.7.0、XR Core Utilities 6.0.0、XR Plug-in Management 6.0.0 を使い、Android（IL2CPP 向け）と Windows（Mono 向け）の条件でサンプルとプラグインの C# をコンパイルしました。
+- 配布パッケージを展開し、シーンのオブジェクト参照、スクリプトとマテリアルの GUID、入力の割り当て、5 個の衝突判定を静的に検査しました。
+- `Pier.shader` の頂点・フラグメント処理を Unity 6000.7.1f1 の CGIncludes と組み合わせ、Vulkan / GLES3 の Multiview と D3D11 の Single Pass Instanced の定義で検査しました。Gamma / Linear を含む 12 通りで `glslangValidator` による SPIR-V 生成と `spirv-val` が成功しました。Unity のビルドや実機での描画は別途確認が必要です。
+- PC と Quest の時計が前後 120 秒ずれた状況をテストで再現しました。時刻同期を有効にすると、接続直後の古い歩行値を使わず、200 ms 経過した入力で停止しました。通常の PC 接続には同期処理を追加していません。
+- [実写の足踏み映像](../REAL.md)を仮想カメラで再生し、USB 転送時と同じ時刻同期を使って Unity 付属の Linux 版 Mono で受信しました。1 回の試行で 35 歩を検出し、歩行中のタイムアウトは 0 回でした。中継が静止を送ってから C# で速度ゼロを読み取るまで 1 ms でした。映像からの静止判定、USB 転送、Unity のフレーム待ちや HMD 表示は含みません。
+
+この環境には有効な Unity Editor ライセンスと Quest 実機がありません。Editor でのサンプルの取り込み、Edit Mode・Play Mode、シェーダーと APK のビルド、Link・USB 経由の実機動作は未確認です。サンプルを取り込んだプロジェクトでは **Test Runner → EditMode** の `QuestWalkSceneTests` 2 件でシーンの参照を検査できます。
+
 ## Unity 6.7 LTS 対応版 1.1.0
 
 配布用の `com.dse.stride-1.1.0.tgz` を展開し、次の組み合わせでコンパイルしました。各行で対象バージョンの UnityEngine / UnityEditor アセンブリを参照しています。
@@ -101,9 +113,9 @@ npm run test:unity
 npm run pack:unity
 ```
 
-- `npm test` は従来の送信側 13 件です。
-- `npm run test:unity` は Unity と共通の受信・移動計算テスト 36 件と、中継サーバーを実際に起動するテスト 2 件です。再起動・連番リセット・タイムアウト・古い入力・人物・一時遮蔽・方向・上限・フレームレートによる距離の変化を確認します。テストのサーバーは空きポートを使用します。
-- `npm run pack:unity` で `com.dse.stride-1.1.0.tgz` を作れます。
+- `npm test` は時刻同期も含めた送信側 13 件です。
+- `npm run test:unity` は Unity と共通の受信・移動計算テスト 38 件と、中継サーバーを実際に起動するテスト 3 件です。再起動・連番リセット・タイムアウト・古い入力・人物・一時遮蔽・方向・上限・フレームレートによる距離の変化を確認します。テストのサーバーは空きポートを使用します。
+- `npm run pack:unity` で `com.dse.stride-1.2.0.tgz` を作れます。
 
 ## Unity Test Runner と実機確認
 
@@ -117,9 +129,9 @@ npm run test:unity:playmode -- "C:\Program Files\Unity\Hub\Editor\6000.7.1f1\Edi
 
 Unity Test Framework を含むプロジェクトで、`Packages/manifest.json` のトップレベル `testables` 配列に `"com.dse.stride"` を追加します。既存の `dependencies` や他のテスト対象は残します。**Window → General → Test Runner → PlayMode** で `Dse.Stride.Tests` を実行します。
 
-Unity 6000.7.1f1 同梱の NUnit で 6.7 の両版向けテストアセンブリを調べ、各 51 件が検出されました。このうち 42 件を Mono で実行し、残る 9 件は Unity のシーンと物理演算が必要なため未実行です。Node.js のサーバーを使う 2 件は別途 `npm run test:unity` で実行します。
+Unity 6000.7.1f1 同梱の NUnit で 1.2.0 のランタイムテストを 53 件検出しました。このうち 44 件を Mono で実行し、残る 9 件は Unity のシーンと物理演算が必要なため未実行です。Node.js のサーバーを使う 3 件は別途 `npm run test:unity` で実行します。
 
-- `StrideTests` と `StrideTrackingTests` は共通の受信・移動計算 36 件と HMD の追跡状態 6 件です。
+- `StrideTests` と `StrideTrackingTests` は共通の受信・移動計算 38 件と HMD の追跡状態 6 件です。
 - `StrideXRTests` は XR Origin の移動対象とカメラを選ぶ 6 件です。見学者カメラとの区別、手動設定の保持、移動対象の外にあるカメラや重複するメインカメラの扱いを確認します。
 - `StrideRigTests` は Unity の物理エンジンを使う 3 件です。頭を横に向けてもカメラのローカル姿勢が保たれること、壁に着いたら移動距離が増えないこと、静止・手動停止・長いフレーム停止で惰性がつかないことを検査します。
 
