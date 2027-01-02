@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { once } from 'node:events'
+import { on, once } from 'node:events'
 import { spawn } from 'node:child_process'
 import { WebSocket } from 'ws'
 test(
@@ -22,10 +22,25 @@ test(
     const a = connect('/ws'),
       b = connect('/ws'),
       p = connect('/publish')
-    await Promise.all([receive(a), receive(b), once(p, 'open')])
+    const [snapshot] = await Promise.all([receive(a), receive(b), once(p, 'open')])
+    const headset = connect('/ws?clock=1')
+    const packets = on(headset, 'message')
+    await once(headset, 'open')
+    const before = Date.now()
+    headset.send('clock')
+    const time = JSON.parse((await packets.next()).value[0])
+    assert.ok(Number.isSafeInteger(time) && before <= time && time <= Date.now())
+    assert.deepEqual(JSON.parse((await packets.next()).value[0]), snapshot)
+    await packets.return()
+
+    const invalid = connect('/ws?clock=1')
+    await once(invalid, 'open')
+    invalid.send('publish')
+    assert.equal((await once(invalid, 'close'))[0], 4002)
+
     const duplicate = connect('/publish')
     assert.equal((await once(duplicate, 'close'))[0], 4001)
-    const both = Promise.all([receive(a), receive(b)])
+    const consumers = Promise.all([receive(a), receive(b), receive(headset)])
     const message = {
       state: 'walking',
       speed: 1.25,
@@ -35,7 +50,7 @@ test(
       time: 7.8,
     }
     p.send(JSON.stringify(message))
-    for (const row of await both) {
+    for (const row of await consumers) {
       assert.equal(row.speed, 1.25)
       assert.equal(row.person, 2)
       assert.ok(row.seq > 0)

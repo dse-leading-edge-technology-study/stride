@@ -1,4 +1,6 @@
 using System;
+using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Net.WebSockets;
 using System.Text;
@@ -14,15 +16,17 @@ namespace Dse.Stride
         private readonly StrideStream stream = new StrideStream();
         private readonly CancellationTokenSource shutdown = new CancellationTokenSource();
         private readonly Uri endpoint;
+        private readonly bool syncClock;
         private volatile string error;
         private int disposed;
         internal string LastError => error;
         internal Task Completion { get; }
 
-        internal StrideClient(int port)
+        internal StrideClient(int port, bool syncClock = false)
         {
             if (port < 1 || port > 65535) throw new ArgumentOutOfRangeException(nameof(port));
-            endpoint = new Uri($"ws://127.0.0.1:{port}/ws");
+            this.syncClock = syncClock;
+            endpoint = new Uri($"ws://127.0.0.1:{port}/ws" + (syncClock ? "?clock=1" : ""));
             Completion = Task.Run(() => RunAsync(shutdown.Token));
         }
 
@@ -41,10 +45,11 @@ namespace Dse.Stride
                     {
                         timeout.CancelAfter(3000);
                         await socket.ConnectAsync(endpoint, timeout.Token).ConfigureAwait(false);
+                        if (syncClock) await SyncClock(socket, timeout.Token).ConfigureAwait(false);
+                        else stream.Reset(true);
                     }
 
                     error = null;
-                    stream.Reset(true);
                     await ReceiveAsync(socket, token).ConfigureAwait(false);
                 }
                 catch (Exception ex) when (!token.IsCancellationRequested)
@@ -57,6 +62,22 @@ namespace Dse.Stride
                 try { await Task.Delay(750, token).ConfigureAwait(false); }
                 catch (OperationCanceledException) { return; }
             }
+        }
+
+        private async Task SyncClock(ClientWebSocket socket, CancellationToken token)
+        {
+            var request = new ArraySegment<byte>(Encoding.ASCII.GetBytes("clock"));
+            var buffer = new byte[16];
+            long startTicks = StrideStream.Ticks;
+            await socket.SendAsync(request, WebSocketMessageType.Text, true, token).ConfigureAwait(false);
+            var message = await socket.ReceiveAsync(new ArraySegment<byte>(buffer), token).ConfigureAwait(false);
+            if (message.MessageType != WebSocketMessageType.Text || !message.EndOfMessage ||
+                !long.TryParse(Encoding.ASCII.GetString(buffer, 0, message.Count), NumberStyles.None,
+                    CultureInfo.InvariantCulture, out long time) || time <= 0)
+                throw new InvalidDataException("Expected relay time. Update the Stride server.");
+            if (StrideStream.Ticks - startTicks > Stopwatch.Frequency / 10)
+                throw new IOException("Clock response exceeded 100 ms. Retrying.");
+            stream.Reset(true, time, startTicks);
         }
 
         private async Task ReceiveAsync(ClientWebSocket socket, CancellationToken token)

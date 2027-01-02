@@ -44,20 +44,27 @@ namespace Dse.Stride
         private StrideFrame latest;
         private long lastSequence, receivedAt, ageOnReceipt;
         private long measuredAt, measuredTicks;
+        private long relayTime, connectTicks;
         private bool snapshot;
         internal static long Now => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         internal static long Ticks => Stopwatch.GetTimestamp();
 
-        internal void Reset(bool connected)
+        internal void Reset(bool connected, long relayTime = 0, long connectTicks = 0)
         {
             lock (gate)
             {
                 lastSequence = 0;
                 latest = default;
                 snapshot = true;
+                this.relayTime = relayTime;
+                this.connectTicks = connectTicks;
                 state = connected ? StrideStatus.Waiting : StrideStatus.Disconnected;
             }
         }
+
+        // Count the entire handshake towards frame age. A delayed greeting cannot extend the timeout.
+        private long RelayNow(long localTime, long ticks) => relayTime == 0 ? localTime :
+            relayTime + (long)((ticks - connectTicks) * (1000.0 / Stopwatch.Frequency));
 
         internal void Receive(string json, long now, long ticks)
         {
@@ -74,6 +81,7 @@ namespace Dse.Stride
                 lastSequence = frame.Sequence;
                 latest = frame;
                 receivedAt = ticks;
+                now = RelayNow(now, ticks);
                 ageOnReceipt = now - frame.SentAt;
                 // /ws sends its cached snapshot first, even if the camera has since stopped.
                 state = initial && frame.State == "walking" ? StrideStatus.Waiting : Evaluate(frame);
@@ -110,6 +118,7 @@ namespace Dse.Stride
             lock (gate)
             {
                 if (latest.Sequence == 0) return new StrideReading(state);
+                now = RelayNow(now, ticks);
                 long elapsed = (long)((ticks - receivedAt) * (1000.0 / Stopwatch.Frequency));
                 // Either clock may jump while the application is suspended. Never extend the timeout.
                 long age = Math.Max(now - latest.SentAt, Math.Max(0, ageOnReceipt) + elapsed);

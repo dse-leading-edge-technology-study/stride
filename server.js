@@ -61,7 +61,7 @@ const hub = new WebSocketServer({ noServer: true, maxPayload: 8192 })
 server.on('upgrade', (req, socket, head) => {
   if (
     !allowed(req.headers.host) ||
-    !['/ws', '/publish'].includes(req.url) ||
+    !['/ws', '/ws?clock=1', '/publish'].includes(req.url) ||
     (req.headers.origin && req.headers.origin !== 'http://' + req.headers.host)
   )
     return socket.destroy()
@@ -92,10 +92,19 @@ function stop() {
 stop()
 hub.on('connection', (c, req) => {
   c.on('error', () => c.terminate())
-  if (req.url === '/ws') {
-    c.listener = true
-    c.send(last)
-    return
+  if (req.url === '/ws' || req.url === '/ws?clock=1') {
+    const subscribe = () => {
+      c.listener = true
+      c.send(last)
+    }
+    if (req.url === '/ws') return subscribe()
+    // The headset timestamps this request after opening the socket. Do not
+    // interleave live frames with the clock response and the cached snapshot.
+    return c.once('message', (buf, binary) => {
+      if (binary || buf.toString() !== 'clock') return c.close(4002)
+      c.send(String(Date.now()))
+      subscribe()
+    })
   }
   if (producer) return c.close(4001, 'busy')
   producer = c

@@ -30,6 +30,31 @@ namespace Dse.Stride.Tests
             Receive(Offline);
         }
 
+        [TestCase(120000)]
+        [TestCase(-120000)]
+        public void HeadsetClockSkewDoesNotChangeTheStopDeadline(int skew)
+        {
+            var local = Epoch + skew;
+            stream.Reset(true, Epoch, Ticks(1000));
+            stream.Receive(Sample, local, Ticks(1010));
+            Assert.Zero(stream.Read(settings, local, Ticks(1010)).Speed, "Cached sample");
+            stream.Receive(Next(3, 20), local, Ticks(1030));
+            var moving = stream.Read(settings, local, Ticks(1030));
+            Assert.AreEqual(1.4f, moving.Speed);
+            Assert.AreEqual(10, moving.AgeMilliseconds);
+            Assert.AreEqual(StrideStatus.Stale, stream.Read(settings, local, Ticks(1221)).Status);
+
+            stream.Receive(Next(4, 260), local, Ticks(1270));
+            Assert.AreEqual(StrideStatus.Walking, stream.Read(settings, local, Ticks(1270)).Status);
+            stream.Receive(Next(5, 270).Replace("walking", "idle").Replace("1.4", "0"), local, Ticks(1280));
+            Assert.Zero(stream.Read(settings, local, Ticks(1280)).Speed);
+
+            stream.Reset(true);
+            stream.Receive(Offline, local, Ticks(1300));
+            stream.Receive(Sample, local, Ticks(1320));
+            Assert.AreEqual(StrideStatus.Stale, stream.Read(settings, local, Ticks(1320)).Status);
+        }
+
         [Test]
         public void FirstStepAndFlags()
         {
