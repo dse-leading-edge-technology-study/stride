@@ -10,6 +10,8 @@ namespace Dse.Stride
     [AddComponentMenu("Stride/Stride Locomotion")]
     public sealed class StrideLocomotion : MonoBehaviour
     {
+        public const string HeadsetStopReason = "Check HMD tracking / presence";
+
         [Header("Rig")]
         [Tooltip("XR Origin の子の HMD カメラ。空欄の場合は子カメラを自動検出します。")]
         public Transform Head;
@@ -97,7 +99,7 @@ namespace Dse.Stride
             { Block("Assign a child HMD camera"); return; }
             if (!(delta > 0 && delta <= 0.1f && unscaledDelta > 0 && unscaledDelta <= 0.1f))
             { Block("Paused or frame stalled"); return; }
-            if (!HeadsetReady()) { Block("Check HMD tracking / presence"); return; }
+            if (!HeadsetReady()) { Block(HeadsetStopReason); return; }
 
             Transform reference = Heading == StrideHeading.Head ? Head :
                 Heading == StrideHeading.Origin ? transform : CustomForward;

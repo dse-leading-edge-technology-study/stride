@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.0
+
+- Add the optional Meta Quest OpenXR sample with a 10 m pier, a tracked camera and Touch controls for starting, stopping and returning to the start.
+- Support a USB-forwarded relay on Android with opt-in clock synchronization. Existing PC clients keep the original WebSocket protocol.
+- Add sample scene reference checks and tests for mismatched device clocks and cached input.
+
 ## 1.1.0
 
 - Checked Unity 6.7 LTS against the 6000.7.0f1 and 6000.7.1f1 managed assemblies.

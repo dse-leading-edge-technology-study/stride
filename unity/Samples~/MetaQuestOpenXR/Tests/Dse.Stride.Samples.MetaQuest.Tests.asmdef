@@ -1,0 +1,7 @@
+{
+  "name": "Dse.Stride.Samples.MetaQuest.Tests",
+  "references": ["Dse.Stride", "Dse.Stride.Samples.MetaQuest", "Unity.XR.CoreUtils", "Unity.InputSystem"],
+  "includePlatforms": ["Editor"],
+  "optionalUnityReferences": ["TestAssemblies"],
+  "autoReferenced": false
+}

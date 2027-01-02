@@ -39,31 +39,53 @@ namespace Dse.Stride
     // A single slot shared by the socket and the render thread. Never drain a queue of old steps.
     internal sealed class StrideStream
     {
+        internal const int ClockLifetimeMs = 60000;
         private readonly object gate = new object();
         private StrideStatus state;
         private StrideFrame latest;
         private long lastSequence, receivedAt, ageOnReceipt;
         private long measuredAt, measuredTicks;
-        private bool snapshot;
+        private long relayTime, connectTicks;
+        private bool snapshot, clockFault;
+        internal bool ClockFault { get { lock (gate) return clockFault; } }
         internal static long Now => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         internal static long Ticks => Stopwatch.GetTimestamp();
 
-        internal void Reset(bool connected)
+        internal void Reset(bool connected, long relayTime = 0, long connectTicks = 0)
         {
             lock (gate)
             {
                 lastSequence = 0;
                 latest = default;
                 snapshot = true;
+                clockFault = false;
+                this.relayTime = relayTime;
+                this.connectTicks = connectTicks;
                 state = connected ? StrideStatus.Waiting : StrideStatus.Disconnected;
             }
         }
+
+        private static long Milliseconds(long ticks) => (long)(ticks * (1000.0 / Stopwatch.Frequency));
+        private long Timestamp(StrideFrame frame) => relayTime == 0 ? frame.SentAt : frame.MonoMs;
+
+        private long RelayNow(long localTime, long ticks)
+        {
+            if (relayTime == 0) return localTime;
+            long elapsed = Milliseconds(ticks - connectTicks);
+            // Charge the full handshake, millisecond rounding and 200 ppm of relative clock drift
+            // to the age. Renew after one minute so this margin never grows beyond 12 ms.
+            return relayTime + elapsed + 1 + elapsed / 5000;
+        }
+
+        private bool ClockExpired(long ticks) =>
+            relayTime != 0 && Milliseconds(ticks - connectTicks) >= ClockLifetimeMs;
 
         internal void Receive(string json, long now, long ticks)
         {
             bool valid = StrideFrame.TryParse(json, out var frame);
             lock (gate)
             {
+                if (clockFault) return;
                 bool initial = snapshot;
                 var previous = latest;
                 bool wasWalking = state == StrideStatus.Walking;
@@ -74,15 +96,26 @@ namespace Dse.Stride
                 lastSequence = frame.Sequence;
                 latest = frame;
                 receivedAt = ticks;
-                ageOnReceipt = now - frame.SentAt;
+                now = RelayNow(now, ticks);
+                long sent = Timestamp(frame);
+                ageOnReceipt = now - sent;
+                // Only the initial snapshot may be arbitrarily old. Never fall back to wall time
+                // on a synchronized connection, even if a legacy relay omits the monotonic stamp.
+                if (relayTime != 0 && (ClockExpired(ticks) || sent == 0 || sent < previous.MonoMs ||
+                    ageOnReceipt < 0 || (!initial && ageOnReceipt >= 500)))
+                {
+                    clockFault = true;
+                    state = StrideStatus.Stale;
+                    return;
+                }
                 // /ws sends its cached snapshot first, even if the camera has since stopped.
                 state = initial && frame.State == "walking" ? StrideStatus.Waiting : Evaluate(frame);
                 if (state != StrideStatus.Walking) return;
-                if (ageOnReceipt < -50 || frame.SentAt < previous.SentAt)
+                if (ageOnReceipt < -50 || sent < Timestamp(previous))
                     state = StrideStatus.Stale;
                 else if (!frame.Held)
                 {
-                    measuredAt = frame.SentAt;
+                    measuredAt = sent;
                     measuredTicks = ticks;
                 }
                 // A hold may continue a measured step. It cannot start one or switch tracks.
@@ -110,14 +143,16 @@ namespace Dse.Stride
             lock (gate)
             {
                 if (latest.Sequence == 0) return new StrideReading(state);
-                long elapsed = (long)((ticks - receivedAt) * (1000.0 / Stopwatch.Frequency));
+                now = RelayNow(now, ticks);
+                long elapsed = Milliseconds(ticks - receivedAt);
+                long sent = Timestamp(latest);
                 // Either clock may jump while the application is suspended. Never extend the timeout.
-                long age = Math.Max(now - latest.SentAt, Math.Max(0, ageOnReceipt) + elapsed);
+                long age = Math.Max(now - sent, Math.Max(0, ageOnReceipt) + elapsed);
                 StrideStatus status = state;
                 if (state == StrideStatus.Walking)
                 {
                     int timeout = Math.Max(50, Math.Min(500, settings.TimeoutMilliseconds));
-                    if (age >= timeout || now < latest.SentAt - 50)
+                    if (ClockExpired(ticks) || age >= timeout || now < sent - 50)
                         status = state = StrideStatus.Stale;
                     else if (!settings.AllowPlayback && latest.Source != "camera")
                         status = StrideStatus.PlaybackBlocked;

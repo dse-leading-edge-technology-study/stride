@@ -1,0 +1,80 @@
+{
+  "name": "QuestButtons",
+  "maps": [
+    {
+      "name": "Walk",
+      "id": "ca2cbc88-817a-5605-9a81-b8da5ae68a4a",
+      "actions": [
+        {
+          "name": "Start",
+          "type": "Button",
+          "id": "f06443d5-e160-57aa-98b7-94966a8464ab",
+          "expectedControlType": "Button",
+          "initialStateCheck": false
+        },
+        {
+          "name": "Stop",
+          "type": "Button",
+          "id": "9cb5fe29-8cca-5da1-a3fb-b08a2f44443c",
+          "expectedControlType": "Button",
+          "initialStateCheck": false
+        },
+        {
+          "name": "Reset",
+          "type": "Button",
+          "id": "2fe1f897-9411-518c-8fd5-2b2b860c1edf",
+          "expectedControlType": "Button",
+          "initialStateCheck": false
+        }
+      ],
+      "bindings": [
+        {
+          "id": "11e631c2-ffc7-510e-b95b-5dbcb5e03824",
+          "path": "<OculusTouchController>{RightHand}/primaryButton",
+          "action": "Start"
+        },
+        {
+          "id": "da2ed2e9-1283-59cb-8da7-1f90be28410c",
+          "path": "<QuestTouchPlusController>{RightHand}/primaryButton",
+          "action": "Start"
+        },
+        {
+          "id": "6c4f93a5-c61c-53f7-aefc-fdd4f8a0db0a",
+          "path": "<QuestProTouchController>{RightHand}/primaryButton",
+          "action": "Start"
+        },
+        {
+          "id": "b4ba02cf-3760-58a9-ae9f-ff86f789b956",
+          "path": "<OculusTouchController>{RightHand}/secondaryButton",
+          "action": "Stop"
+        },
+        {
+          "id": "ec17c879-7b19-5577-9868-99aaccb92fa1",
+          "path": "<QuestTouchPlusController>{RightHand}/secondaryButton",
+          "action": "Stop"
+        },
+        {
+          "id": "a2de8ed4-1a81-54c4-9d5d-c09b889ac6b1",
+          "path": "<QuestProTouchController>{RightHand}/secondaryButton",
+          "action": "Stop"
+        },
+        {
+          "id": "4fe0bc3e-89d4-5971-be25-f1d9b27beeca",
+          "path": "<OculusTouchController>{LeftHand}/primaryButton",
+          "action": "Reset"
+        },
+        {
+          "id": "34114611-1d58-50c5-9262-fab63e22ebfd",
+          "path": "<QuestTouchPlusController>{LeftHand}/primaryButton",
+          "action": "Reset"
+        },
+        {
+          "id": "e54baa2d-54e2-5a85-9159-bee49d203796",
+          "path": "<QuestProTouchController>{LeftHand}/primaryButton",
+          "action": "Reset"
+        }
+      ]
+    }
+  ],
+  "controlSchemes": []
+}

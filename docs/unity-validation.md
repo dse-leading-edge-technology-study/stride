@@ -2,6 +2,22 @@
 
 [導入ガイド](../unity/README.md) ・ [Web UI の実写試験](../REAL.md)
 
+## Meta Quest OpenXR サンプル 1.2.0
+
+[Quest Walk](../unity/Samples~/MetaQuestOpenXR/README.md) の対象は Unity 6.7 です。PC 上で次の検証を行いました。
+
+- Unity 6000.7.1f1 のアセンブリ、OpenXR Plugin 1.19.1、Input System 6.7.0、XR Core Utilities 6.0.0、XR Plug-in Management 6.0.0 を使い、Android（IL2CPP 向け）と Windows（Mono 向け）の条件でサンプルとプラグインの C# をコンパイルしました。
+- 配布パッケージを展開し、シーンのオブジェクト参照、スクリプトとマテリアルの GUID、入力の割り当て、5 個の衝突判定を静的に検査しました。
+- `Pier.shader` の頂点・フラグメント処理を Unity 6000.7.1f1 の CGIncludes と組み合わせ、Vulkan / GLES3 の Multiview と D3D11 の Single Pass Instanced の定義で検査しました。Gamma / Linear を含む 12 通りで `glslangValidator` による SPIR-V 生成と `spirv-val` が成功しました。Unity のビルドや実機での描画は別途確認が必要です。
+- PC と Quest の時刻差が ±120 秒のケースと、PC の時計が 1 秒進み、同時に歩行フレームが 1 秒遅れるケースを再現しました。日時変更の影響を受けず、古い入力は速度ゼロになります。通常の PC 接続は従来の `/ws` を使います。
+- Unity 付属の Linux 版 Mono とテスト用の WebSocket サーバーで 65 秒間連続受信しました。応答を分割し、未来の時刻を付けたデータを 1 度送信しました。異常検出時と 60 秒の同期期限の両方でいったん停止し、再接続直後のキャッシュを破棄して新しい歩行フレームから復帰しました。
+- [実写の足踏み映像](../REAL.md)を仮想カメラで 2 回再生し、時刻同期を有効にした Mono で受信しました。両試行とも 35 歩を検出し、歩行中に入力の経過時間が 200 ms に達したため、それぞれ 2 回と 3 回安全停止しました。最長の配信間隔は 274 ms と 214 ms でした。経過時間には通信時間と時計のずれに備えた余裕も含みます。最後の静止通知から速度ゼロの読み取りまでは PC 上で 13 ms と 12 ms でした。映像からの静止判定、USB 転送、Unity のフレーム待ちや HMD 表示は含みません。
+- `QuestWalkSignTests` の 5 件を Mono で実行しました。HMD の追跡停止、通常の静止、配信停止でボードの表示が切り替わることを確認しました。
+
+この環境には有効な Unity Editor ライセンスと Quest 実機がありません。Editor でのサンプルの取り込み、Edit Mode・Play Mode、シェーダーと APK のビルド、Link・USB 経由の実機動作は未確認です。
+
+サンプルを取り込んだプロジェクトでは **Test Runner → EditMode** の `QuestWalkSceneTests` でシーン参照 2 件と X による復帰 2 件を検査できます。復帰テストではリグを回転させ、HMD の位置と角度を中心からずらして歩行距離を設定します。歩行中の X で移動せず、B で停止後の X でカメラの水平位置だけがスタートに戻ることを確認します。高さとローカル姿勢、停止状態を維持し、距離をゼロに戻すことも検査します。`CharacterController` は有効・無効の両方で元の状態に戻ることを確認します。
+
 ## Unity 6.7 LTS 対応版 1.1.0
 
 配布用の `com.dse.stride-1.1.0.tgz` を展開し、次の組み合わせでコンパイルしました。各行で対象バージョンの UnityEngine / UnityEditor アセンブリを参照しています。
@@ -101,9 +117,9 @@ npm run test:unity
 npm run pack:unity
 ```
 
-- `npm test` は従来の送信側 13 件です。
-- `npm run test:unity` は Unity と共通の受信・移動計算テスト 36 件と、中継サーバーを実際に起動するテスト 2 件です。再起動・連番リセット・タイムアウト・古い入力・人物・一時遮蔽・方向・上限・フレームレートによる距離の変化を確認します。テストのサーバーは空きポートを使用します。
-- `npm run pack:unity` で `com.dse.stride-1.1.0.tgz` を作れます。
+- `npm test` は時刻同期も含めた送信側 14 件です。
+- `npm run test:unity` は Unity と共通の受信・移動計算テスト 44 件、分割された時刻応答などのテスト 2 件、中継サーバーを実際に起動するテスト 3 件です。再起動・連番リセット・タイムアウト・古い入力・人物・一時遮蔽・方向・上限・フレームレートによる距離の変化を確認します。テストのサーバーは空きポートを使用します。
+- `npm run pack:unity` で `com.dse.stride-1.2.0.tgz` を作れます。
 
 ## Unity Test Runner と実機確認
 
@@ -117,9 +133,9 @@ npm run test:unity:playmode -- "C:\Program Files\Unity\Hub\Editor\6000.7.1f1\Edi
 
 Unity Test Framework を含むプロジェクトで、`Packages/manifest.json` のトップレベル `testables` 配列に `"com.dse.stride"` を追加します。既存の `dependencies` や他のテスト対象は残します。**Window → General → Test Runner → PlayMode** で `Dse.Stride.Tests` を実行します。
 
-Unity 6000.7.1f1 同梱の NUnit で 6.7 の両版向けテストアセンブリを調べ、各 51 件が検出されました。このうち 42 件を Mono で実行し、残る 9 件は Unity のシーンと物理演算が必要なため未実行です。Node.js のサーバーを使う 2 件は別途 `npm run test:unity` で実行します。
+Unity 6000.7.1f1 同梱の NUnit で 1.2.0 のランタイムテストを 59 件検出しました。このうち 50 件を Mono で実行し、残る 9 件は Unity のシーンと物理演算が必要なため未実行です。Node.js のサーバーを使う 3 件は別途 `npm run test:unity` で実行します。
 
-- `StrideTests` と `StrideTrackingTests` は共通の受信・移動計算 36 件と HMD の追跡状態 6 件です。
+- `StrideTests` と `StrideTrackingTests` は共通の受信・移動計算 44 件と HMD の追跡状態 6 件です。
 - `StrideXRTests` は XR Origin の移動対象とカメラを選ぶ 6 件です。見学者カメラとの区別、手動設定の保持、移動対象の外にあるカメラや重複するメインカメラの扱いを確認します。
 - `StrideRigTests` は Unity の物理エンジンを使う 3 件です。頭を横に向けてもカメラのローカル姿勢が保たれること、壁に着いたら移動距離が増えないこと、静止・手動停止・長いフレーム停止で惰性がつかないことを検査します。
 

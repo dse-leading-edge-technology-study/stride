@@ -8,7 +8,7 @@ PCとウェブカメラで使うローカルアプリです。ブラウザが映
 
 ## Unity で VR 空間を歩く
 
-Stride VR Locomotion 1.1.0 は Unity 6.7 LTS に対応し、同じ PC で動く XR Origin を足踏みの速度に合わせて移動します。[Stride VR Locomotion の導入手順](unity/README.md)と[実写を使った受信テスト](docs/unity-validation.md)を用意しました。
+Stride VR Locomotion 1.2.0 は Unity 6.7 LTS に対応し、XR Origin を足踏みの速度に合わせて移動します。[Stride VR Locomotion の導入手順](unity/README.md)と[実写を使った受信テスト](docs/unity-validation.md)を用意しました。
 
 Unity の Package Manager で Git URL を指定してインストールします。
 
@@ -19,6 +19,16 @@ https://github.com/dse-leading-edge-technology-study/stride.git?path=/unity
 - **PC VR**　XR Origin を選択し **Tools → Stride → Set Up Selected XR Origin** を実行します。Web UI の「カメラ」を使い、ブラウザを表示したまま Game ビューにフォーカスを戻します。
 - **HMD なしで確認**　**Tools → Stride → Create Desktop Test Scene** を実行します。Web UI でデモ動画を開始してから Play すると、40 m のテストコースで移動を確認できます。
 - **実写記録を再生**　サーバーだけを起動し、モニターのタブを閉じます。テストシーンを Play にして、別の端末で `npm run replay:unity -- in-place` を実行し、Game ビューに戻ります。カメラや元動画は不要です。
+
+### Meta Quest で足踏みを試す
+
+[Quest Walk のセットアップ](unity/Samples~/MetaQuestOpenXR/README.md)に従って OpenXR を有効にし、Package Manager の **Stride VR Locomotion → Samples → Meta Quest OpenXR** からサンプルをインポートします。`QuestWalk.unity` を開き、右 A で開始、右 B で停止、停止中の左 X でスタートに戻ります。
+
+PC のウェブカメラで足踏みを検出します。Quest Link / Air Link のほか、開発用に USB で PC とつないだ Quest 本体でも試せる構成です。
+
+![Quest Walk の 10 m の桟橋。緑が 5 m、オレンジが 10 m](docs/quest-walk.png)
+
+*サンプルのメッシュを WebGL で描画したプレビューです。ボードの文字は表示例です。*
 
 ## 起動する
 

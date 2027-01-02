@@ -116,6 +116,25 @@ namespace Dse.Stride.Tests
         }
 
         [Test]
+        public void HeadsetClockHandshakeKeepsTheCachedSnapshotBlocked()
+        {
+            using var sender = Publish();
+            Send(sender);
+            Expect(StrideStatus.Walking);
+            receiver.Dispose();
+            Assert.IsTrue(receiver.Completion.Wait(2000));
+            receiver = new StrideClient(port, syncClock: true);
+            Assert.IsTrue(SpinWait.SpinUntil(() => receiver.Read(settings).Frame.Sequence > 0, 3000));
+            var cached = receiver.Read(settings);
+            Assert.Greater(cached.Frame.MonoMs, 0L);
+            Assert.Zero(cached.Speed);
+            Send(sender);
+            Assert.AreEqual(1.6f, Expect(StrideStatus.Walking).Speed);
+            Send(sender, Walking.Replace("walking", "idle"));
+            Assert.Zero(Expect(StrideStatus.Idle).Speed);
+        }
+
+        [Test]
         public void SilenceTimesOutBeforeRelayAndServerRestartResetsSequence()
         {
             using (var sender = Publish())

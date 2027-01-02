@@ -1,10 +1,10 @@
-# Stride VR Locomotion 1.1.0
+# Stride VR Locomotion 1.2.0
 
 ウェブカメラの前で足踏みすると、Unity の XR Origin が歩行速度に合わせて進みます。標準では頭を向けた方向に進み、視線の上下は移動方向に含めません。移動は `CharacterController.Move` を通して行います。カメラのローカル座標と回転は HMD のトラッキングに任せます。
 
-- **対象**　Unity 6.7 LTS を含む Unity 2022.3 LTS 以降の PC VR。Unity と [Stride 1.1](https://github.com/dse-leading-edge-technology-study/stride) を同じ PC で実行します。XR プロジェクトでは OpenXR などによる HMD の位置・姿勢追跡が動作していることが前提です。
+- **基本構成**　Unity 6.7 LTS を含む Unity 2022.3 LTS 以降の PC VR。Unity と [Stride 1.1](https://github.com/dse-leading-edge-technology-study/stride) を同じ PC で実行します。XR プロジェクトでは OpenXR などによる HMD の位置・姿勢追跡が動作していることが前提です。
 - **通信**　`ws://127.0.0.1:3000/ws` を購読します。入力は選択中の人物の数値データです。カメラ映像の処理はブラウザが担当します。外部の WebSocket アセットは不要です。
-- **範囲**　Quest Link / Air Link のように Unity アプリを PC で動かす構成を想定しています。ヘッドセット単体で動くアプリや WebGL は対象外です。XR Interaction Toolkit の特定バージョンには依存しません。
+- **Meta Quest**　Unity 6.7 向けの [Quest Walk](Samples~/MetaQuestOpenXR/README.md) を同梱しています。Quest Link / Air Link と、USB 接続の PC から歩行データを受け取る Android APK の手順があります。PC なしの利用や WebGL は対象外です。
 
 ## 1. パッケージを追加する
 
@@ -13,7 +13,7 @@ Unity の **Window → Package Manager**（Unity 6 では **Window → Package M
 | 手元にあるもの | 操作 |
 |---|---|
 | Git | **＋ → Add / Install package from git URL** で下の URL を貼り付けます |
-| `com.dse.stride-1.1.0.tgz` | **＋ → Add / Install package from tarball** で圧縮したまま選びます |
+| `com.dse.stride-1.2.0.tgz` | **＋ → Add / Install package from tarball** で圧縮したまま選びます |
 | リポジトリのクローン | **＋ → Add / Install package from disk** で `unity/package.json` を選びます |
 
 ```text
@@ -22,10 +22,14 @@ https://github.com/dse-leading-edge-technology-study/stride.git?path=/unity
 
 Unity Package Manager が XR Core Utilities と Newtonsoft Json の依存関係を解決します。別の `Newtonsoft.Json.dll` が Assets にあるプロジェクトでは二重参照に注意してください。
 
+### OpenXR で Quest Walk を試す
+
+OpenXR Plugin を導入して Oculus Touch Controller Profile を有効にします。Package Manager の **Stride VR Locomotion → Samples → Meta Quest OpenXR → Import** を選び、`QuestWalk.unity` を開きます。既存シーンへのセットアップは不要です。右 A で開始、右 B で停止、停止中の左 X でスタートへ戻ります。[プラットフォームごとの設定と操作方法](Samples~/MetaQuestOpenXR/README.md)を参照してください。
+
 ### Unity 6.7 LTS での導入・更新
 
 - **新規導入**　[Install package from tarball](https://docs.unity3d.com/6000.7/Documentation/Manual/upm-ui-tarball.html) または [Install package from git URL](https://docs.unity3d.com/6000.7/Documentation/Manual/upm-ui-giturl.html) を使います。配布する tarball は npm で作成した未署名のローカルパッケージです。
-- **1.0.0 からの更新**　Git URL で追加済みなら Package Manager で Stride VR Locomotion を選び **Update** を押します。以前のコミットを指定していた場合は上記 URL で追加し直します。tarball からは新しいファイルを選び直します。バージョンが 1.1.0 になったことを確認します。
+- **1.0.0 / 1.1.0 からの更新**　Git URL で追加済みなら Package Manager で Stride VR Locomotion を選び **Update** を押します。以前のコミットを指定していた場合は上記 URL で追加し直します。tarball からは新しいファイルを選び直します。バージョンが 1.2.0 になったことを確認します。
 - **XR 設定**　PC 用の OpenXR などを有効にして、まず HMD 単体でトラッキングできることを確認します。Unity 6.7 同梱の XR Core Utilities 6.0.0 に対応しています。パッケージの `unity` 値 2022.3 は最低対応バージョンです。
 - **既存シーン**　設定済みの `Head` は維持します。XR Origin の `Camera` から選び直す場合は、先に `Head` を空にしてセットアップを再実行してください。`Origin Base GameObject` を別のオブジェクトに指定している場合は、そちらに移動コンポーネントを 1 組だけ置きます。
 
@@ -86,6 +90,7 @@ npm run replay:unity -- in-place
 | 項目 | 既定値 | 動作 |
 |---|---|---|
 | Port | 3000 | サーバーの `PORT` と一致させます。接続先はループバック固定です |
+| Sync Android Clock | オフ | Quest Walk ではオンです。Android は PC と USB で接続し、中継サーバーの単調時刻に合わせます。60 秒ごとの再同期中は移動を止めます。PC 側も同じ版を使います |
 | Timeout Milliseconds | 200 | 50〜500 ms。中継時刻と受信後の単調時計で判定します。無通信時は期限を過ぎた最初の読み取りでゼロになります |
 | Allow Playback | オフ | オンにすると camera に加えて demo / file を受け付けます |
 | Allow Provisional | オン | 一歩目の暫定速度を使います。片足を上げるだけで動きたくない場合はオフにします |

@@ -19,7 +19,7 @@ const editorPath = process.argv[2] || process.env.UNITY_EDITOR
 
 function verifyResults(report) {
   const cases = report.match(/<test-case\b[^>]*>/g) || []
-  const minimum = { StrideTests: 36, StrideTrackingTests: 6, StrideRigTests: 3, StrideXRTests: 6 }
+  const minimum = { StrideTests: 44, StrideTrackingTests: 6, StrideRigTests: 3, StrideXRTests: 6 }
   for (const [name, count] of Object.entries(minimum)) {
     const found = cases.filter((test) => test.includes('Dse.Stride.Tests.' + name + '.')).length
     if (found < count) throw Error(name + ' のテストが不足しています。' + found + ' / ' + count + ' 件')

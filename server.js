@@ -61,7 +61,7 @@ const hub = new WebSocketServer({ noServer: true, maxPayload: 8192 })
 server.on('upgrade', (req, socket, head) => {
   if (
     !allowed(req.headers.host) ||
-    !['/ws', '/publish'].includes(req.url) ||
+    !['/ws', '/ws?clock=1', '/publish'].includes(req.url) ||
     (req.headers.origin && req.headers.origin !== 'http://' + req.headers.host)
   )
     return socket.destroy()
@@ -69,18 +69,25 @@ server.on('upgrade', (req, socket, head) => {
 })
 let producer,
   last,
+  lastSynced,
   updated = 0,
   seq = 0
+// Both the clock reply and synced frames use the relay's monotonic process time.
+// sentAt remains Unix time for existing consumers and diagnostics.
+const relayTime = () => Math.ceil(performance.now())
 function broadcast(data) {
-  last = JSON.stringify({ ...data, seq: ++seq, sentAt: Date.now() })
+  const monoMs = relayTime()
+  updated = data.state === 'offline' ? 0 : monoMs
+  const frame = { ...data, seq: ++seq, sentAt: Date.now() }
+  last = JSON.stringify(frame)
+  lastSynced = JSON.stringify({ ...frame, monoMs })
   for (const c of hub.clients)
     if (c.listener && c.readyState === 1) {
       if (c.bufferedAmount > 16384) c.terminate()
-      else c.send(last)
+      else c.send(c.synced ? lastSynced : last)
     }
 }
 function stop() {
-  updated = 0
   broadcast({
     state: 'offline',
     speed: 0,
@@ -92,10 +99,20 @@ function stop() {
 stop()
 hub.on('connection', (c, req) => {
   c.on('error', () => c.terminate())
-  if (req.url === '/ws') {
-    c.listener = true
-    c.send(last)
-    return
+  if (req.url === '/ws' || req.url === '/ws?clock=1') {
+    const subscribe = () => {
+      c.listener = true
+      c.send(c.synced ? lastSynced : last)
+    }
+    if (req.url === '/ws') return subscribe()
+    // The headset timestamps this request after opening the socket. Do not
+    // interleave live frames with the clock response and the cached snapshot.
+    return c.once('message', (buf, binary) => {
+      if (binary || buf.toString() !== 'clock') return c.close(4002)
+      c.synced = true
+      c.send(String(relayTime()))
+      subscribe()
+    })
   }
   if (producer) return c.close(4001, 'busy')
   producer = c
@@ -122,7 +139,6 @@ hub.on('connection', (c, req) => {
       m.cadence > 360
     )
       return c.close(4002)
-    updated = Date.now()
     const moving = m.state === 'walking'
     broadcast({
       state: m.state,
@@ -137,6 +153,6 @@ hub.on('connection', (c, req) => {
   })
 })
 setInterval(() => {
-  if (updated && Date.now() - updated > 500) stop()
+  if (updated && relayTime() - updated > 500) stop()
 }, 50).unref()
 server.listen(port, '127.0.0.1', () => console.log('http://127.0.0.1:' + port))
