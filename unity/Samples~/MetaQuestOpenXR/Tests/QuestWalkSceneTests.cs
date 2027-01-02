@@ -10,6 +10,19 @@ using UnityEngine.SceneManagement;
 
 namespace Dse.Stride.Samples.MetaQuest.Tests
 {
+    public class QuestWalkSignTests
+    {
+        [TestCase(StrideStatus.Idle, StrideLocomotion.HeadsetStopReason, "Check HMD tracking")]
+        [TestCase(StrideStatus.Walking, StrideLocomotion.HeadsetStopReason, "Check HMD tracking")]
+        [TestCase(StrideStatus.Idle, "Check Stride Receiver", "Ready    B  Stop")]
+        [TestCase(StrideStatus.Idle, null, "Ready    B  Stop")]
+        [TestCase(StrideStatus.Offline, StrideLocomotion.HeadsetStopReason, "Offline")]
+        public void ShowTrackingBlockersWithoutHidingReceiverErrors(StrideStatus state, string reason, string expected)
+        {
+            Assert.AreEqual(expected, QuestWalk.FormatStatus(state, reason, 0));
+        }
+    }
+
     public class QuestWalkSceneTests
     {
         private Scene scene;

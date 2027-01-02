@@ -4,6 +4,8 @@ using UnityEngine.InputSystem;
 using UnityEngine.XR.Management;
 using UnityEngine.XR.OpenXR;
 
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("Dse.Stride.Samples.MetaQuest.Tests")]
+
 namespace Dse.Stride.Samples.MetaQuest
 {
     // StrideLocomotion owns movement. This sample only handles the buttons and the sign.
@@ -77,11 +79,16 @@ namespace Dse.Stride.Samples.MetaQuest
         private string Status()
         {
             if (!walker.MovementEnabled) return "A  Start    X  Reset";
-            var state = walker.Receiver.Current.Status;
+            return FormatStatus(walker.Receiver.Current.Status, walker.StopReason, walker.ActualSpeed);
+        }
+
+        internal static string FormatStatus(StrideStatus state, string stopReason, float speed)
+        {
+            if (state != StrideStatus.Idle && state != StrideStatus.Walking) return state.ToString();
+            if (stopReason == StrideLocomotion.HeadsetStopReason) return "Check HMD tracking";
             if (state == StrideStatus.Idle) return "Ready    B  Stop";
-            if (state != StrideStatus.Walking) return state.ToString();
-            if (walker.StopReason != null) return "Stopped";
-            return $"{walker.ActualSpeed:0.00} m/s    B  Stop";
+            if (stopReason != null) return "Stopped";
+            return $"{speed:0.00} m/s    B  Stop";
         }
 
         private void ReturnToStart()
